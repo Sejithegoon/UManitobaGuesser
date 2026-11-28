@@ -12,10 +12,10 @@
     <meta property="og:image" content="https://umanitobaguesser.ca/assets/logo-main.png">
     <meta property="og:url" content="https://umanitobaguesser.ca/">
     <meta property="og:type" content="website">
-    <link rel="shortcut icon" href="./assets/logo-main.webp" type="image/x-icon">
+    <link rel="shortcut icon" href="./assets/logo-384.webp" type="image/x-icon">
     <link rel="stylesheet" href="./static/main.css">
     <link rel="stylesheet" href="./static/index.css">
-    <script src="https://kit.fontawesome.com/edb895a006.js" crossorigin="anonymous"></script>
+    <script defer src="https://kit.fontawesome.com/edb895a006.js" crossorigin="anonymous"></script>
     <meta name="google-adsense-account" content="ca-pub-7269426922041265">
     <script>
         // Apply theme immediately to prevent FOUC
@@ -27,7 +27,7 @@
 <body>
     <nav class="nav" id="siteNav">
         <div class="logo">
-            <a href="./"><img src="./assets/logo-main.webp" alt="UManitoba Guesser home"></a>
+            <a href="./"><img src="./assets/logo-384.webp" alt="UManitoba Guesser home"></a>
         </div>
         <div class="nav-right">
             <div class="links" id="navLinks">
@@ -47,9 +47,21 @@
     </nav>
 
     <div class="main">
+        <!-- Exam season: shown until the last exam day, then hides itself -->
+        <a class="exam-banner" id="examBanner" href="./calendar.html#exams" data-until="2026-12-24" hidden>
+            <span class="eb-ico" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span>
+            <span class="eb-text"><strong>Fall finals: Dec 12–23</strong><span>Find your exam times and add them to your calendar</span></span>
+            <i class="fa-solid fa-arrow-right eb-go" aria-hidden="true"></i>
+        </a>
+        <script>
+            (function () {
+                const b = document.getElementById('examBanner');
+                if (b && new Date() < new Date(b.dataset.until + 'T00:00:00-06:00')) b.hidden = false;
+            })();
+        </script>
         <div class="mainConetent">
             <div class="bisonImg">
-                <img src="./assets/logo-main.webp" alt="billyTheBison">
+                <img src="./assets/logo-384.webp" alt="billyTheBison">
             </div>
             <h1>UManitoba Guesser</h1>
             <p class="tagline">How well do you know the Fort Garry campus?</p>

@@ -27,7 +27,7 @@
         size = size || 34;
         return L.divIcon({
             className: 'pin-marker',
-            html: '<img src="./assets/pin3.webp" alt="">',
+            html: '<img src="./assets/pin-answer.webp" alt="">',
             iconSize: [size, size],
             iconAnchor: [size / 2, size / 2]
         });

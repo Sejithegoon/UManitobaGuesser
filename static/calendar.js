@@ -6,6 +6,7 @@
 
     const C = window.CalCore;
     const DATA_URL = './static/courses.json';
+    const EXAMS_URL = './static/exams.json';   // tools/build_exams.py, from the Registrar's public schedule
     const STORE_KEY = 'calSelected';
     const OPTS_KEY = 'calOpts';
     const PAGE = 4;                        // courses shown per "page" of results
@@ -34,6 +35,8 @@
     let matches = [];
     let shown = PAGE;
     let expanded = new Set();     // course codes showing every section
+    let exams = null;             // { meta, exams: { 'COMP 1010': { A01: [date, 'HH:MM', hours, seatedBy, location] } } }
+    let examT = null;             // which term the exam schedule is for ('F' or 'W')
 
     // ---------- helpers ----------
     const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -89,6 +92,37 @@
     }
 
     const hasTime = (sec) => (sec.m || []).length > 0;
+
+    // ---------- final exams ----------
+    const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    // This section's final exam, if the Registrar lists one (same term only: Fall and Winter reuse section codes)
+    function examFor(sec) {
+        if (!exams || sec.T !== examT) return null;
+        const row = exams.exams[sec.c] && exams.exams[sec.c][sec.s];
+        if (!row) return null;
+        const [date, time, hours, seated, loc] = row;
+        const start = C.toMin(time);
+        const end = start + Math.round((hours || 3) * 60);
+        const hhmm = (m) => `${C.pad(Math.floor(m / 60))}:${C.pad(m % 60)}`;
+        return { sec, date, time, start, end, hours, seated, loc, when: `${DOW[C.dowOfIso(date)]} ${C.fmtMD(date)}`, range: C.fmtRange(time, hhmm(end)) };
+    }
+    const seatedLabel = (s) => s === 'RO' ? '' : s === 'DE Online' ? 'Online' : s === 'Take Home' ? 'Take-home' : s ? 'Seated by department' : '';
+    function examLine(x) {
+        const extra = [x.hours ? `${x.hours} h` : '', seatedLabel(x.seated), x.loc || ''].filter(Boolean).join(' · ');
+        return `<div class="exam-line"><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Final exam: <strong>${escHtml(x.when)}</strong>, ${escHtml(x.range)}${extra ? ` · ${escHtml(extra)}` : ''}</div>`;
+    }
+    // Exams for the selected classes, earliest first
+    function myExams(list) {
+        return list.map(examFor).filter(Boolean).sort((p, q) => p.date.localeCompare(q.date) || p.start - q.start);
+    }
+    // Same-time clashes, and 3+ exams inside 24 hours (both are grounds to ask about a deferral)
+    function examWarnings(xs) {
+        const at = (x, m) => Date.parse(`${x.date}T00:00:00Z`) + m * 60000;
+        const clash = xs.filter(x => xs.some(y => y !== x && y.date === x.date && x.start < y.end && y.start < x.end));
+        let three = false;
+        xs.forEach((x, i) => { if (xs[i + 2] && at(xs[i + 2], xs[i + 2].start) - at(x, x.start) < 24 * 3600000) three = true; });
+        return { clash, three };
+    }
 
     // ---------- data ----------
     function buildIndex() {
@@ -163,6 +197,7 @@
                     </div>
                     ${meetingLines(sec).map(l => `<div>${escHtml(l)}</div>`).join('')}
                     <div class="sec-ins">${escHtml(dateRange(sec))}${sec.i ? ` · ${escHtml(sec.i)}` : ''}</div>
+                    ${(() => { const x = examFor(sec); return x ? examLine(x) : ''; })()}
                     ${clash}
                 </div>
                 <button type="button" class="add-btn${on ? ' on' : ''}" data-crn="${escHtml(sec.n)}" aria-pressed="${on}">
@@ -260,6 +295,7 @@
                             <strong>${escHtml(sec.c)} ${escHtml(sec.s)}</strong> · ${escHtml(sec.t)}
                             <div class="sel-meta">${meetingLines(sec).map(escHtml).join('<br>')}</div>
                             <div class="sel-meta">CRN ${escHtml(sec.n)}${sec.i ? ` · ${escHtml(sec.i)}` : ''}</div>
+                            ${(() => { const x = examFor(sec); return x ? examLine(x) : ''; })()}
                             ${clashes.length ? `<div class="warn"><i class="fa-solid fa-triangle-exclamation"></i> Overlaps ${clashes.map(o => escHtml(`${o.c} ${o.s}`)).join(', ')}</div>` : ''}
                         </div>
                         <button type="button" class="rm" data-crn="${escHtml(sec.n)}" aria-label="Remove ${escHtml(sec.c)} ${escHtml(sec.s)}">&times;</button>
@@ -280,8 +316,59 @@
         }
         el.notices.innerHTML = notes.join('');
 
+        renderMyExams(list);
         renderWeek(list);
         renderSummary(list);
+    }
+
+    // "Your final exams": every exam for the classes you added, in date order
+    function renderMyExams(list) {
+        const box = $('myExams');
+        if (!box) return;
+        const xs = myExams(list);
+        // Courses in the exam term that have no exam listed for any section you picked
+        const none = exams ? [...new Set(list.filter(s => s.T === examT && !(exams.exams[s.c])).map(s => s.c))] : [];
+        if (!xs.length && !none.length) { box.hidden = true; box.innerHTML = ''; return; }
+        const { clash, three } = examWarnings(xs);
+        const rows = xs.map(x => `
+            <li class="${clash.includes(x) ? 'clash' : ''}">
+                <span class="ex-date"><b>${escHtml(DOW[C.dowOfIso(x.date)])}</b>${escHtml(C.fmtMD(x.date))}</span>
+                <span class="ex-body"><strong>${escHtml(x.sec.c)} ${escHtml(x.sec.s)}</strong><span>${escHtml(x.range)}${x.hours ? ` · ${escHtml(x.hours)} h` : ''}${seatedLabel(x.seated) ? ` · ${escHtml(seatedLabel(x.seated))}` : ''}</span>
+                ${x.loc ? `<span class="ex-loc"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escHtml(x.loc)}</span>` : ''}</span>
+            </li>`).join('');
+        const warn = [
+            clash.length ? `<div class="notice bad">Two of your exams are at the same time. See the Registrar's <a href="https://umanitoba.ca/registrar/final-exams/conflicts-deferral" target="_blank" rel="noopener">exam conflict rules</a>.</div>` : '',
+            three ? `<div class="notice">You have 3 exams within 24 hours. You may be able to reschedule one: see <a href="https://umanitoba.ca/registrar/final-exams/conflicts-deferral" target="_blank" rel="noopener">conflicts and deferrals</a>.</div>` : '',
+            none.length ? `<p class="muted ex-none">No final exam listed for ${none.map(escHtml).join(', ')}. Check your course outline.</p>` : ''
+        ].join('');
+        box.hidden = false;
+        box.innerHTML = `
+            <h3><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Your final exams <small>${escHtml(exams.meta.term)}</small></h3>
+            ${xs.length ? `<ol class="ex-list">${rows}</ol>` : ''}
+            ${warn}
+            <p class="ex-note">${exams.meta.hasLocations ? '' : 'Rooms come out early December. '}Times can change: always check the <strong>My Exams</strong> card in Aurora. Source: <a href="${escHtml(exams.meta.source)}" target="_blank" rel="noopener">UM Registrar</a>${exams.meta.updated ? ` (updated ${escHtml(exams.meta.updated)})` : ''}.</p>`;
+    }
+
+    // ---------- exam lookup (no timetable needed) ----------
+    function renderLookup() {
+        const out = $('exLookupOut');
+        if (!out || !exams) return;
+        const codes = [...new Set((($('exLookupQ').value || '').toUpperCase().match(/[A-Z]{2,5}\s*\d{4}/g) || []).map(c => c.replace(/\s*(\d)/, ' $1')))];
+        if (!codes.length) { out.innerHTML = ''; return; }
+        out.innerHTML = codes.map(code => {
+            const secs = exams.exams[code];
+            if (!secs) return `<div class="lk-course"><strong>${escHtml(code)}</strong><p class="muted">No final exam listed for ${escHtml(exams.meta.term)}.</p></div>`;
+            // Sections that share a sitting are grouped: "A01, A02, A03 · Sun Dec 13 · 9:00–11:00 AM"
+            const groups = new Map();
+            Object.keys(secs).map(s => examFor({ c: code, s, T: examT, t: '', n: '' })).filter(Boolean).forEach(x => {
+                const extra = [seatedLabel(x.seated), x.loc].filter(Boolean).join(' · ');
+                const key = `${x.when} · ${x.range}${extra ? ` · ${extra}` : ''}`;
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(x.sec.s);
+            });
+            return `<div class="lk-course"><strong>${escHtml(code)}</strong><ul>${[...groups].map(([key, ss]) =>
+                `<li><span class="lk-sec">${escHtml(ss.length > 4 ? `${ss.length} sections` : ss.join(', '))}</span> ${escHtml(key)}</li>`).join('')}</ul></div>`;
+        }).join('');
     }
 
     // ---------- week preview ----------
@@ -370,23 +457,25 @@
     }
 
     // ---------- download ----------
-    function icsOpts() {
-        return { fallYear, reminder: Number(el.reminder.value) || 0, skipBreaks: el.skipBreaks.checked };
+    function icsOpts(list) {
+        const addExams = $('addExams') && $('addExams').checked;
+        return { fallYear, reminder: Number(el.reminder.value) || 0, skipBreaks: el.skipBreaks.checked, exams: addExams ? myExams(list || []) : [] };
     }
 
     function renderSummary(list) {
         if (!list.length) { el.summary.textContent = ''; return; }
-        const { events, skipped } = C.buildICS(list, icsOpts());
+        const { events, examEvents, skipped } = C.buildICS(list, icsOpts(list));
         const timed = list.length - skipped.length;
+        $('examOpt').hidden = !myExams(list).length;
         el.downloadBtn.disabled = events === 0;
         el.summary.textContent = events
-            ? `${timed} class${timed === 1 ? '' : 'es'} · ${events} calendar event${events === 1 ? '' : 's'} (weekly classes repeat automatically)`
+            ? `${timed} class${timed === 1 ? '' : 'es'}${examEvents ? ` + ${examEvents} final exam${examEvents === 1 ? '' : 's'}` : ''} · ${events} calendar event${events === 1 ? '' : 's'} (weekly classes repeat automatically)`
             : 'None of your classes have set meeting times, so there is nothing to add yet.';
     }
 
     function download() {
         const list = selected.map(n => byCrn.get(n)).filter(Boolean);
-        const { text, events } = C.buildICS(list, icsOpts());
+        const { text, events } = C.buildICS(list, icsOpts(list));
         if (!events) { toast('Nothing to download yet'); return; }
         const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -451,11 +540,15 @@
         });
 
         const saveOpts = () => {
-            save(OPTS_KEY, { reminder: el.reminder.value, skipBreaks: el.skipBreaks.checked });
+            save(OPTS_KEY, { reminder: el.reminder.value, skipBreaks: el.skipBreaks.checked, addExams: $('addExams').checked });
             renderSummary(selected.map(n => byCrn.get(n)).filter(Boolean));
         };
         el.reminder.addEventListener('change', saveOpts);
         el.skipBreaks.addEventListener('change', saveOpts);
+        $('addExams').addEventListener('change', saveOpts);
+
+        let lt;
+        $('exLookupQ').addEventListener('input', () => { clearTimeout(lt); lt = setTimeout(renderLookup, 150); });
 
         el.downloadBtn.addEventListener('click', download);
         el.clearBtn.addEventListener('click', () => {
@@ -479,7 +572,11 @@
         const o = load(OPTS_KEY, {});
         if (o.reminder != null) el.reminder.value = o.reminder;
         if (o.skipBreaks != null) el.skipBreaks.checked = !!o.skipBreaks;
+        if (o.addExams != null) $('addExams').checked = !!o.addExams;
         wire();
+
+        // Exam schedule is optional: the calendar still works without it
+        const examsLoad = fetch(EXAMS_URL).then(r => r.ok ? r.json() : null).catch(() => null);
 
         try {
             const res = await fetch(DATA_URL);
@@ -497,6 +594,16 @@
 
         el.termSeg.querySelector('[data-term="F"]').textContent = termName('F');
         el.termSeg.querySelector('[data-term="W"]').textContent = termName('W');
+
+        exams = await examsLoad;
+        if (exams && exams.exams && exams.meta) {
+            examT = /^Winter/.test(exams.meta.term) ? 'W' : 'F';
+            $('exLookup').hidden = false;
+            $('exLookupTerm').textContent = `${exams.meta.term}: ${C.fmtMD(exams.meta.first)} to ${C.fmtMD(exams.meta.last)}`;
+            if (location.hash === '#exams') { $('exLookup').scrollIntoView({ block: 'start' }); $('exLookupQ').focus({ preventScroll: true }); }
+        } else {
+            exams = null;
+        }
 
         buildIndex();
         selected = load(STORE_KEY, []).filter(n => byCrn.has(n));

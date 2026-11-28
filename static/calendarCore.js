@@ -179,7 +179,7 @@
         return min % 60 === 0 ? `-PT${min / 60}H` : `-PT${min}M`;
     }
 
-    // sections: selected section objects. opts: { fallYear, reminder (minutes), skipBreaks, now (Date) }
+    // sections: selected section objects. opts: { fallYear, reminder (minutes), skipBreaks, now (Date), exams }
     function buildICS(sections, opts) {
         const { fallYear, reminder = 0, skipBreaks = true } = opts;
         const stamp = icsUtc((opts.now || new Date()).getTime());
@@ -231,6 +231,39 @@
             events++;
         }
 
+        // Final exams: one event each, reminders the day before and an hour before.
+        // opts.exams: [{ sec, date: 'YYYY-MM-DD', start: minutes, hours, seated, loc }]
+        let examEvents = 0;
+        (opts.exams || []).forEach(x => {
+            const end = x.start + Math.round((x.hours || 3) * 60);
+            const desc = [
+                `Final exam · ${x.sec.t}`,
+                `Section ${x.sec.s} · CRN ${x.sec.n}`,
+                x.hours ? `Length: ${x.hours} hour${x.hours === 1 ? '' : 's'}` : null,
+                x.seated ? `Seated by: ${x.seated === 'RO' ? "Registrar's Office" : x.seated}` : null,
+                x.loc ? `Location: ${x.loc}` : 'Location: check the My Exams card in Aurora',
+                'Exam dates, times and rooms can change. Always confirm in Aurora.',
+                'Made with umanitobaguesser.ca/calendar.html'
+            ].filter(Boolean).join('\n');
+            lines.push(
+                'BEGIN:VEVENT',
+                `UID:exam-${x.sec.n}-${x.date.replace(/-/g, '')}@umanitobaguesser.ca`,
+                `DTSTAMP:${stamp}`,
+                `DTSTART;TZID=${TZ}:${icsLocal(x.date, x.start)}`,
+                `DTEND;TZID=${TZ}:${icsLocal(x.date, end)}`,
+                `SUMMARY:${esc(`\u{1F4DD} Final exam: ${x.sec.c} ${x.sec.s}`)}`,
+                ...(x.loc ? [`LOCATION:${esc(x.loc)}`] : []),
+                `DESCRIPTION:${esc(desc)}`,
+                'CATEGORIES:UManitoba Exams',
+                'TRANSP:OPAQUE',
+                'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`${x.sec.c} final exam tomorrow`)}`, 'TRIGGER:-P1D', 'END:VALARM',
+                'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(`${x.sec.c} final exam in 1 hour`)}`, 'TRIGGER:-PT1H', 'END:VALARM',
+                'END:VEVENT'
+            );
+            events++;
+            examEvents++;
+        });
+
         sections.forEach(sec => {
             const mts = normalize(sec, fallYear);
             if (!mts.length) { skipped.push(sec); return; }
@@ -257,7 +290,7 @@
         });
 
         lines.push('END:VCALENDAR');
-        return { text: lines.map(fold).join('\r\n') + '\r\n', events, skipped };
+        return { text: lines.map(fold).join('\r\n') + '\r\n', events, examEvents, skipped };
     }
 
     const api = {

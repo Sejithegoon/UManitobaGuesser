@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7269426922041265" crossorigin="anonymous"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Class Calendar | UManitoba Guesser</title>
@@ -12,10 +11,10 @@
     <meta property="og:image" content="https://umanitobaguesser.ca/assets/logo-main.png">
     <meta property="og:url" content="https://umanitobaguesser.ca/calendar.html">
     <meta property="og:type" content="website">
-    <link rel="shortcut icon" href="./assets/logo-main.webp" type="image/x-icon">
+    <link rel="shortcut icon" href="./assets/logo-384.webp" type="image/x-icon">
     <link rel="stylesheet" href="./static/main.css">
     <link rel="stylesheet" href="./static/calendar.css">
-    <script src="https://kit.fontawesome.com/edb895a006.js" crossorigin="anonymous"></script>
+    <script defer src="https://kit.fontawesome.com/edb895a006.js" crossorigin="anonymous"></script>
     <meta name="google-adsense-account" content="ca-pub-7269426922041265">
     <script>
         if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -26,7 +25,7 @@
 <body>
     <nav class="nav" id="siteNav">
         <div class="logo">
-            <a href="./"><img src="./assets/logo-main.webp" alt="UManitoba Guesser home"></a>
+            <a href="./"><img src="./assets/logo-384.webp" alt="UManitoba Guesser home"></a>
         </div>
         <div class="nav-right">
             <div class="links" id="navLinks">
@@ -48,8 +47,23 @@
     <main class="calMain">
         <header class="cal-hero">
             <h1>Class Calendar</h1>
-            <p>UManitoba doesn't let you export your timetable, so we did. Find your classes, check your week, and download one file that adds everything to Google Calendar, Apple Calendar or Outlook.</p>
+            <p>UManitoba doesn't let you export your timetable, so we did. Find your classes, check your week, see your final exams, and download one file that adds everything to Google Calendar, Apple Calendar or Outlook.</p>
         </header>
+
+        <!-- Final exam lookup: shown once static/exams.json loads -->
+        <section class="cal-card ex-lookup" id="exLookup" aria-labelledby="exLookupTitle" hidden>
+            <div class="ex-lookup-head">
+                <h2 id="exLookupTitle"><span class="ex-ico" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span> Final exam lookup</h2>
+                <span class="ex-term" id="exLookupTerm"></span>
+            </div>
+            <p class="muted">Type your course codes to see when their finals are. Add your classes below to get them in your calendar with reminders.</p>
+            <label class="sr-only" for="exLookupQ">Course codes</label>
+            <div class="search-box">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input id="exLookupQ" type="search" placeholder="e.g. MATH 1500, COMP 1020, PSYC 1200" autocomplete="off" spellcheck="false">
+            </div>
+            <div id="exLookupOut" class="ex-lookup-out" aria-live="polite"></div>
+        </section>
 
         <div class="cal-layout">
             <!-- LEFT: search -->
@@ -95,6 +109,7 @@
                 <p class="muted" id="emptyState">No classes yet. Search on the left and press <strong>Add</strong>.</p>
                 <div id="selList" class="sel-list"></div>
                 <div id="notices" class="notices"></div>
+                <div id="myExams" class="my-exams" hidden></div>
 
                 <div id="weekWrap" hidden>
                     <div class="seg term-tabs" id="termTabs" role="group" aria-label="Week preview term"></div>
@@ -112,6 +127,12 @@
                             <option value="30">30 minutes before</option>
                             <option value="60">1 hour before</option>
                         </select>
+                    </label>
+                    <label class="opt-check" id="examOpt" hidden>
+                        <input type="checkbox" id="addExams" checked>
+                        <span>Add my final exams
+                            <small>With reminders the day before and 1 hour before</small>
+                        </span>
                     </label>
                     <label class="opt-check">
                         <input type="checkbox" id="skipBreaks" checked>
@@ -151,7 +172,8 @@
             </div>
             <h3>Good to know</h3>
             <ul class="notes">
-                <li>This is an unofficial tool built from UM's public class schedule. Always confirm your timetable in Aurora.</li>
+                <li>This is an unofficial, ad-free tool built from UM's public class schedule and the Registrar's public <a href="https://umanitoba.ca/registrar/final-exams/final-exam-schedule" target="_blank" rel="noopener">final exam schedule</a>. Always confirm your timetable and exams in Aurora (the <strong>My Exams</strong> card).</li>
+                <li>Exam dates, times and rooms can change. We update this page when the Registrar does, but Aurora is the official source.</li>
                 <li>Room locations aren't in the public schedule, so events don't have one.</li>
                 <li>Classes with no set meeting time (like online or flexible courses) are listed but can't be added to a calendar.</li>
                 <li>Some programs, like Medicine, Pharmacy, Occupational Therapy and Physical Therapy, have different term breaks. Turn off "Skip UM holidays" and delete those days yourself if that's you.</li>

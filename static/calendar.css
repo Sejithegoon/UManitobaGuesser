@@ -269,3 +269,40 @@ html.dark-mode .toast { background: #e7e9ee; color: #111317; }
     .opt-row { flex-direction: column; align-items: stretch; gap: 6px; }
     .dl-btn { font-size: 1.45rem; }
 }
+
+/* ---------- Final exams (static/exams.json) ---------- */
+.exam-line { margin-top: 4px; font-size: 0.82rem; color: var(--heading); }
+.exam-line i { color: var(--secondary-color); margin-right: 3px; }
+
+.ex-lookup { max-width: 1180px; margin: 0 auto 24px; border-top-color: var(--secondary-color); }
+.ex-lookup[hidden] { display: none; }
+.ex-lookup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ex-lookup-head h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.ex-ico { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--secondary-color); color: #1a1300; font-size: 1.05rem; }
+.ex-term { font-weight: 700; color: var(--text-muted); font-size: 0.92rem; }
+.ex-lookup > .muted { margin-bottom: 12px; }
+.ex-lookup-out { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 14px; }
+.ex-lookup-out:empty { display: none; }
+.lk-course { padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); }
+.lk-course strong { color: var(--heading); font-size: 1.05rem; }
+.lk-course ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+.lk-sec { display: inline-block; margin-right: 4px; font-weight: 700; color: var(--heading); }
+
+.my-exams { margin-top: 16px; padding: 14px; border: 2px solid var(--line); border-top: 5px solid var(--secondary-color); border-radius: 12px; background: var(--surface); }
+.my-exams[hidden] { display: none; }
+.my-exams h3 { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.my-exams h3 i { color: var(--secondary-color); }
+.my-exams h3 small { font-family: "Fira Sans", sans-serif; font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.ex-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.ex-list li { display: flex; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--card-bg); border: 1px solid var(--line); }
+.ex-list li.clash { border-color: var(--danger); background: rgba(217, 63, 69, 0.07); }
+.ex-date { flex: 0 0 52px; text-align: center; line-height: 1.1; font-size: 0.8rem; color: var(--text-muted); }
+.ex-date b { display: block; font-family: "Bebas Neue", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--heading); }
+.ex-body { display: flex; flex-direction: column; gap: 1px; font-size: 0.86rem; min-width: 0; }
+.ex-body strong { color: var(--text-main); }
+.ex-body span { color: var(--text-muted); }
+.ex-loc { color: var(--heading) !important; font-weight: 600; }
+.my-exams .notice { margin: 6px 0; }
+.ex-none { font-size: 0.82rem; margin: 4px 0; }
+.ex-note { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; margin: 6px 0 0; }
+.ex-note a, .my-exams .notice a { color: var(--heading); text-decoration: underline; text-underline-offset: 2px; }

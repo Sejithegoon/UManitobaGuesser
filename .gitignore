@@ -22,4 +22,5 @@ locations/IMG/
 
 # Instagram / launch video renders
 brag-output/
+brag-output-*/
 __pycache__/
