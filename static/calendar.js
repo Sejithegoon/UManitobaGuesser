@@ -350,14 +350,47 @@
     }
 
     // ---------- exam lookup (no timetable needed) ----------
+    // Filters as you type, like the class search: partial codes ("MAT", "comp 10"),
+    // course titles ("calculus"), or several courses separated by commas.
+    const LOOKUP_MAX = 12;
+    function lookupMatches(raw) {
+        const codes = Object.keys(exams.exams);
+        const titleOf = (c) => (courses.find(x => x.code === c) || {}).title || '';
+        const picked = [], seen = new Set();
+        let extra = 0;
+        const add = (c) => { if (!seen.has(c)) { seen.add(c); picked.push(c); } };
+        raw.split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(part => {
+            // Full codes typed in a row ("math1500 comp1020"): exact, in order
+            const full = (part.toUpperCase().match(/[A-Z]{2,5}\s*\d{4}/g) || []).map(c => c.replace(/\s*(\d)/, ' $1'));
+            if (full.length > 1) { full.forEach(add); return; }
+            const q = part.toUpperCase().replace(/\s+/g, '');
+            // Code matches first; course-name matches only for plain words ("calculus", "intro psych")
+            const byCode = codes.filter(c => c.replace(' ', '').startsWith(q));
+            const words = /\d/.test(part) ? [] : norm(part).split(' ').filter(w => w.length >= 3);
+            const byTitle = words.length ? codes.filter(c => !byCode.includes(c) && words.every(w => norm(titleOf(c)).includes(w))) : [];
+            const hits = byCode.concat(byTitle);
+            if (full.length === 1 && !hits.includes(full[0])) hits.unshift(full[0]);   // show "no exam" for an exact miss
+            hits.slice(0, LOOKUP_MAX).forEach(add);
+            extra += Math.max(0, hits.length - LOOKUP_MAX);
+        });
+        return { picked, extra, titleOf };
+    }
+
     function renderLookup() {
         const out = $('exLookupOut');
         if (!out || !exams) return;
-        const codes = [...new Set((($('exLookupQ').value || '').toUpperCase().match(/[A-Z]{2,5}\s*\d{4}/g) || []).map(c => c.replace(/\s*(\d)/, ' $1')))];
-        if (!codes.length) { out.innerHTML = ''; return; }
-        out.innerHTML = codes.map(code => {
+        const raw = ($('exLookupQ').value || '').trim();
+        if (!raw) { out.innerHTML = ''; return; }
+        const { picked, extra, titleOf } = lookupMatches(raw);
+        if (!picked.length) {
+            out.innerHTML = `<p class="muted lk-empty">No ${escHtml(exams.meta.term)} final exams match "${escHtml(raw)}". Try a code like <strong>MATH 1500</strong> or a word from the course name.</p>`;
+            return;
+        }
+        out.innerHTML = picked.map(code => {
             const secs = exams.exams[code];
-            if (!secs) return `<div class="lk-course"><strong>${escHtml(code)}</strong><p class="muted">No final exam listed for ${escHtml(exams.meta.term)}.</p></div>`;
+            const title = titleOf(code);
+            const head = `<strong>${escHtml(code)}</strong>${title ? `<span class="lk-title">${escHtml(title)}</span>` : ''}`;
+            if (!secs) return `<div class="lk-course">${head}<p class="muted">No final exam listed for ${escHtml(exams.meta.term)}.</p></div>`;
             // Sections that share a sitting are grouped: "A01, A02, A03 · Sun Dec 13 · 9:00–11:00 AM"
             const groups = new Map();
             Object.keys(secs).map(s => examFor({ c: code, s, T: examT, t: '', n: '' })).filter(Boolean).forEach(x => {
@@ -366,9 +399,9 @@
                 if (!groups.has(key)) groups.set(key, []);
                 groups.get(key).push(x.sec.s);
             });
-            return `<div class="lk-course"><strong>${escHtml(code)}</strong><ul>${[...groups].map(([key, ss]) =>
+            return `<div class="lk-course">${head}<ul>${[...groups].map(([key, ss]) =>
                 `<li><span class="lk-sec">${escHtml(ss.length > 4 ? `${ss.length} sections` : ss.join(', '))}</span> ${escHtml(key)}</li>`).join('')}</ul></div>`;
-        }).join('');
+        }).join('') + (extra ? `<p class="muted lk-more">+ ${extra} more course${extra === 1 ? '' : 's'}. Keep typing to narrow it down.</p>` : '');
     }
 
     // ---------- week preview ----------
@@ -548,7 +581,7 @@
         $('addExams').addEventListener('change', saveOpts);
 
         let lt;
-        $('exLookupQ').addEventListener('input', () => { clearTimeout(lt); lt = setTimeout(renderLookup, 150); });
+        $('exLookupQ').addEventListener('input', () => { clearTimeout(lt); lt = setTimeout(renderLookup, 100); });
 
         el.downloadBtn.addEventListener('click', download);
         el.clearBtn.addEventListener('click', () => {

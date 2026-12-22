@@ -30,7 +30,7 @@ select is(
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.prosecdef and has_function_privilege('anon', p.oid, 'EXECUTE')
       and p.proname not in ('leaderboard', 'username_available', 'site_stats',          -- read-only, public by design
-                             'daily_status', 'daily_leaderboard', 'track_visit')),  -- track_visit only ever adds 1
+                             'daily_status', 'daily_leaderboard', 'track_visit', 'track_page')),  -- track_visit only ever adds 1
   '', 'no privileged public function is callable without a session (except the public read-only ones)');
 
 select is(

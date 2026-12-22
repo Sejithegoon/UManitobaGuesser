@@ -33,5 +33,18 @@
         });
     }
 
-    window.UMGPins = { COLORS, color: (i) => COLORS[((i % 8) + 8) % 8], guess, answer };
+    // Your pin in solo games. The candy cane is the prize for the holiday present hunt (static/festive.js).
+    function mine() {
+        let gifts = [];
+        try { gifts = JSON.parse(localStorage.getItem('umg_gifts') || '[]'); } catch (e) { /* use the normal pin */ }
+        if (!window.UMG_FESTIVE || gifts.length < 6) return guess(COLORS[1]);
+        return L.divIcon({
+            className: 'pin-marker',
+            html: '<img src="./assets/pin-candy.svg" alt="">',
+            iconSize: [30, 39],
+            iconAnchor: [15, 38]
+        });
+    }
+
+    window.UMGPins = { COLORS, color: (i) => COLORS[((i % 8) + 8) % 8], guess, answer, mine };
 })();

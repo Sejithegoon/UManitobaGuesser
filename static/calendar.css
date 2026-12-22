@@ -222,6 +222,7 @@
 .cal-help details p { margin: -4px 0 14px; line-height: 1.6; font-size: 0.95rem; animation: fadeIn 0.25s ease; }
 .notes { margin: 10px 0 0 20px; list-style: disc; }
 .notes li { line-height: 1.6; margin-bottom: 6px; color: var(--text-main); }
+.notes a { color: var(--heading); text-decoration: underline; }
 
 /* ---------- Mobile bar + toast ---------- */
 .mobile-bar {
@@ -306,3 +307,5 @@ html.dark-mode .toast { background: #e7e9ee; color: #111317; }
 .ex-none { font-size: 0.82rem; margin: 4px 0; }
 .ex-note { font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; margin: 6px 0 0; }
 .ex-note a, .my-exams .notice a { color: var(--heading); text-decoration: underline; text-underline-offset: 2px; }
+.lk-title { display: block; margin: 1px 0 2px; font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-empty, .lk-more { grid-column: 1 / -1; margin: 0; font-size: 0.9rem; }

@@ -116,6 +116,24 @@ def apply_sql():
         print('  done')
 
 
+def check_database():
+    """Fail before anything is pushed if the Supabase CLI can't reach this project."""
+    step('Checking the Supabase login')
+    npx = shutil.which('npx')
+    if not npx:
+        raise SystemExit('✗ npx (Node.js) not found.')
+    r = run([npx, '--yes', SUPABASE_CLI, 'db', 'query', '--remote', '--read-only', 'select 1'], check=False)
+    if r.returncode == 0:
+        print('  OK')
+        return
+    out = (r.stdout + r.stderr).strip()
+    if '403' in out or '401' in out or 'login' in out.lower():
+        raise SystemExit('✗ The Supabase tool is signed in to an account without the umanitoba-guesser project.\n'
+                         f'  Run:  npx {SUPABASE_CLI} login\n'
+                         '  and sign in with the account that owns it. Nothing was published.')
+    raise SystemExit(f'✗ Could not reach the database. Nothing was published.\n{out[-800:]}')
+
+
 def publish(names_added):
     files = changed_files()
     if not files:
@@ -137,6 +155,8 @@ def main():
     args = ap.parse_args()
 
     before = set(json.loads(KEYS_JSON.read_text(encoding='utf-8'))) if KEYS_JSON.exists() else set()
+    if args.publish:
+        check_database()
     rows = prepare()
     added = sorted({n for n, _, _ in rows} - before)
     if added:

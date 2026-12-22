@@ -53,7 +53,7 @@ const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(map);
 
-const pin = window.UMGPins.guess(window.UMGPins.color(1));
+const pin = window.UMGPins.mine();
 const pin1 = window.UMGPins.answer(32);
 
 // ---------- State ----------

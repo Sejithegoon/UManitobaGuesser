@@ -13,8 +13,9 @@ with
 select jsonb_build_object(
   'generated_at', now(),
   'all_time', (select jsonb_object_agg(key, value) from private.site_counters),
-  'per_day_last_30', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'visits', visits, 'games', games_played) order by day), '[]')
+  'per_day_last_30', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'visits', visits, 'new', new_visitors, 'games', games_played) order by day), '[]')
                         from private.site_daily where day > current_date - 30),
+  'pages_last_30', (select jsonb_object_agg(page, n) from (select page, sum(views) n from private.site_pages where day > current_date - 30 group by 1 order by 2 desc) s),
   'accounts', jsonb_build_object(
       'users_total', (select count(*) from auth.users),
       'guests', (select count(*) from auth.users where is_anonymous),

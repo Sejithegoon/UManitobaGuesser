@@ -16,5 +16,9 @@ window.UMG_CONFIG = {
 
     // Phase 4 switches
     accounts: true,      // account page: email-code sign-in, username, UM verification, deletion
-    leaderboard: true    // ranked leaderboard page
+    leaderboard: true,   // ranked leaderboard page
+
+    // Holiday theme (static/festive.js): on until this day, Winnipeg time. Then it isn't even loaded.
+    festiveUntil: '2027-01-05'
 };
+window.UMG_FESTIVE = Date.now() < Date.parse(window.UMG_CONFIG.festiveUntil + 'T00:00:00-06:00');

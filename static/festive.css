@@ -1,0 +1,71 @@
+/* static/festive.css - holiday theme (loaded by nav.js only while it's on) */
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+/* Santa hat on the bison */
+.hat-wrap { position: relative; display: inline-block; line-height: 0; }
+.hat { position: absolute; left: 19%; top: -17%; width: 66%; height: auto; pointer-events: none; transform-origin: 30% 90%; }
+.hat-shake { cursor: pointer; border: 0; padding: 0; background: none; }
+.hat-shake.go .hat { animation: hatWiggle 0.6s ease; }
+@keyframes hatWiggle { 25% { transform: rotate(-12deg) translateY(-6%); } 55% { transform: rotate(9deg); } 80% { transform: rotate(-4deg); } }
+
+/* String of lights under the header */
+.lights { position: absolute; left: 0; right: 0; top: 100%; height: 20px; overflow: hidden; pointer-events: none; }
+.lights i { position: absolute; top: 4px; width: 8px; height: 11px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: var(--c); box-shadow: 0 0 8px var(--c); animation: twinkle 2.4s ease-in-out infinite; }
+.lights i::before { content: ""; position: absolute; left: 2px; top: -4px; width: 4px; height: 5px; border-radius: 1px; background: #5b6470; }
+@keyframes twinkle { 50% { opacity: 0.35; box-shadow: none; } }
+
+/* Hidden presents */
+.gift-spot { position: relative; }
+.gift {
+    position: absolute; right: 26px; top: -31px; z-index: 2; width: 48px; height: 48px; padding: 0;
+    border: 0; background: none; cursor: pointer; line-height: 0; transform-origin: 50% 100%;
+}
+.gift.low { top: auto; bottom: 14px; }
+.gift svg { width: 40px; height: 40px; }
+.gift:hover, .gift:focus-visible { animation: giftHop 0.5s ease; }
+.gift:focus-visible { outline: 3px solid var(--secondary-color); border-radius: 10px; }
+.gift.open { animation: giftOpen 0.55s ease forwards; pointer-events: none; }
+@keyframes giftHop { 30% { transform: translateY(-7px) rotate(-6deg); } 65% { transform: translateY(0) rotate(4deg); } }
+@keyframes giftOpen { 40% { transform: scale(1.35) rotate(8deg); opacity: 1; } 100% { transform: scale(0.2) translateY(-40px); opacity: 0; } }
+
+/* Hunt button + panel */
+.hunt { position: fixed; left: 14px; bottom: 18px; z-index: 900; }
+.hunt.in-page { position: static; margin: 0 auto 26px; width: max-content; max-width: 100%; }
+.hunt-btn {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px;
+    font: 700 0.95rem "Fira Sans", sans-serif; color: var(--text-main); cursor: pointer;
+    background: var(--card-bg); border: 2px solid var(--line-strong); border-radius: 999px; box-shadow: var(--shadow-md);
+}
+.hunt-btn svg { width: 20px; height: 20px; }
+.hunt-btn.pop { animation: huntPop 0.45s ease; }
+@keyframes huntPop { 45% { transform: scale(1.18); } }
+.hunt-panel {
+    position: absolute; left: 0; bottom: 54px; width: min(300px, calc(100vw - 28px)); padding: 18px;
+    text-align: left; color: var(--text-main); background: var(--card-bg);
+    border: 2px solid var(--line-strong); border-top: 5px solid #c8313a; border-radius: 16px; box-shadow: var(--shadow-lg);
+}
+.hunt.in-page .hunt-panel { position: static; margin: 0 auto 10px; }
+.hunt-panel[hidden] { display: none; }
+.hunt-panel h2 { margin: 0 0 6px; font-size: 1.7rem; line-height: 1; color: var(--heading); }
+.hunt-panel p { margin: 0 0 12px; font-size: 0.95rem; line-height: 1.5; }
+.hunt-panel a { color: var(--heading); font-weight: 700; }
+.hunt-row { display: flex; gap: 6px; margin: 0 0 12px; }
+.hunt-row svg { width: 30px; height: 30px; }
+.hunt-row .miss { opacity: 0.22; filter: grayscale(1); }
+.hunt-prize { display: flex; align-items: center; gap: 14px; }
+.hunt-prize img { flex: none; }
+.snow-toggle { min-height: 44px; padding: 0 14px; font: 600 0.9rem "Fira Sans", sans-serif; color: var(--text-main); background: var(--surface); border: 2px solid var(--line-strong); border-radius: 10px; cursor: pointer; }
+.hunt-btn:focus-visible, .snow-toggle:focus-visible, .hat-shake:focus-visible { outline: 3px solid var(--secondary-color); outline-offset: 2px; }
+
+@media (max-width: 960px) {
+    /* The calendar has its own button down here: sit above it */
+    body:has(.mobile-bar:not([hidden]):not(.gone)) .hunt { bottom: 78px; }
+}
+@media (max-width: 768px) {
+    .lights i:nth-child(3n), .lights i:nth-child(3n + 1) { display: none; }
+    body:not([data-page="play"]) footer { padding-bottom: 84px; }   /* room for the hunt button */
+}
+@media (prefers-reduced-motion: reduce) {
+    .lights i, .gift, .gift:hover, .gift:focus-visible, .hunt-btn.pop, .hat-shake.go .hat { animation: none; }
+    .gift.open { animation: none; opacity: 0; }
+}

@@ -45,3 +45,9 @@
     });
     window.matchMedia('(min-width: 769px)').addEventListener('change', e => { if (e.matches) setOpen(false); });
 })();
+
+/* Holiday theme: only loaded while config.js says it's on */
+if (window.UMG_FESTIVE) {
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: './static/festive.css' }));
+    document.body.append(Object.assign(document.createElement('script'), { src: './static/festive.js' }));
+}
