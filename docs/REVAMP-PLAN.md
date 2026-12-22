@@ -1,6 +1,6 @@
 # Revamp plan
 
-Written December 22, 2026. Step 1 is built; the rest isn't. Each step waits for a go.
+Written December 22, 2026. All four steps are built. My Degree covers Science; other faculties come next.
 
 **Goal:** a simpler site U of M students open every week, with the game one tap away.
 

@@ -71,7 +71,8 @@
     let scale = 1, tx = 0, ty = 0;
     const MIN = 1, MAX = 6;
     const pointers = new Map();
-    let lastDist = 0, lastMid = null, lastTap = 0, moved = false;
+    const TAP_SLOP = 6;   // px a finger may wobble and still count as a tap
+    let press = {}, last = null, lastTap = 0;
 
     function apply() {
         vImg.style.transform = `translate(${tx}px, ${ty}px) scale(${scale})`;
@@ -79,11 +80,9 @@
 
     function clampPan() {
         if (scale <= 1) { tx = 0; ty = 0; return; }
-        const r = vImg.getBoundingClientRect();
-        const baseW = r.width / scale, baseH = r.height / scale;
-        const sr = stage.getBoundingClientRect();
-        const maxX = Math.max(0, (baseW * scale - sr.width) / 2);
-        const maxY = Math.max(0, (baseH * scale - sr.height) / 2);
+        // offsetWidth ignores the zoom, so reading it doesn't force a restyle mid-drag
+        const maxX = Math.max(0, (vImg.offsetWidth * scale - stage.offsetWidth) / 2);
+        const maxY = Math.max(0, (vImg.offsetHeight * scale - stage.offsetHeight) / 2);
         tx = Math.min(maxX, Math.max(-maxX, tx));
         ty = Math.min(maxY, Math.max(-maxY, ty));
     }
@@ -117,6 +116,7 @@
         viewer.classList.add('hidden');
         document.body.style.overflow = '';
         pointers.clear();
+        stage.classList.remove('dragging');
     }
 
     expandBtn.addEventListener('click', openViewer);
@@ -142,8 +142,8 @@
     });
 
     // Click on the dark backdrop (not the photo) closes at 1x
-    stage.addEventListener('click', (e) => {
-        if (e.target === stage && scale === 1 && !moved) closeViewer();
+    stage.addEventListener('click', () => {
+        if (scale === 1 && !press.onPhoto && !press.moved) closeViewer();
     });
 
     stage.addEventListener('wheel', (e) => {
@@ -152,65 +152,49 @@
         setScale(scale * factor, e.clientX, e.clientY);
     }, { passive: false });
 
+    // Middle of the fingers and how far apart they are (one finger: itself, 0)
+    function grip() {
+        const [a, b = a] = pointers.values();
+        return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, dist: Math.hypot(a.x - b.x, a.y - b.y) };
+    }
+
     stage.addEventListener('pointerdown', (e) => {
-        stage.setPointerCapture(e.pointerId);
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        moved = false;
-        if (pointers.size === 2) {
-            const [a, b] = [...pointers.values()];
-            lastDist = Math.hypot(a.x - b.x, a.y - b.y);
-            lastMid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        }
+        // Note what was pressed now: after capture, pointerup and click report the stage
+        if (pointers.size === 1) press = { onPhoto: e.target === vImg, moved: false, x: e.clientX, y: e.clientY };
+        else press.moved = true;   // a pinch is never a tap
+        last = grip();
+        stage.setPointerCapture(e.pointerId);
         stage.classList.add('dragging');
     });
 
     stage.addEventListener('pointermove', (e) => {
         if (!pointers.has(e.pointerId)) return;
-        const prev = pointers.get(e.pointerId);
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP) press.moved = true;
 
-        if (pointers.size === 1) {
-            const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-            if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
-            if (scale > 1) {
-                tx += dx; ty += dy;
-                clampPan();
-                apply();
-            }
-        } else if (pointers.size === 2) {
-            const [a, b] = [...pointers.values()];
-            const dist = Math.hypot(a.x - b.x, a.y - b.y);
-            const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-            moved = true;
-            if (lastDist > 0) setScale(scale * (dist / lastDist), mid.x, mid.y);
-            if (lastMid && scale > 1) {
-                tx += mid.x - lastMid.x;
-                ty += mid.y - lastMid.y;
-                clampPan();
-                apply();
-            }
-            lastDist = dist;
-            lastMid = mid;
+        const now = grip();
+        if (last.dist && now.dist) setScale(scale * (now.dist / last.dist), now.x, now.y);
+        if (scale > 1) {
+            tx += now.x - last.x;
+            ty += now.y - last.y;
+            clampPan();
+            apply();
         }
+        last = now;
     });
 
     function endPointer(e) {
-        pointers.delete(e.pointerId);
-        if (pointers.size < 2) { lastDist = 0; lastMid = null; }
-        if (pointers.size === 0) {
-            stage.classList.remove('dragging');
-            // double-tap / double-click toggles zoom
-            if (!moved && e.target === vImg) {
-                const now = Date.now();
-                if (now - lastTap < 300) {
-                    if (scale > 1) resetView();
-                    else setScale(2.5, e.clientX, e.clientY);
-                    lastTap = 0;
-                } else {
-                    lastTap = now;
-                }
-            }
-        }
+        if (!pointers.delete(e.pointerId)) return;
+        if (pointers.size) { last = grip(); return; }
+        stage.classList.remove('dragging');
+        if (e.type !== 'pointerup' || press.moved || !press.onPhoto) return;
+        // double-tap / double-click toggles zoom
+        const now = Date.now();
+        if (now - lastTap >= 300) { lastTap = now; return; }
+        lastTap = 0;
+        if (scale > 1) resetView();
+        else setScale(2.5, e.clientX, e.clientY);
     }
     stage.addEventListener('pointerup', endPointer);
     stage.addEventListener('pointercancel', endPointer);

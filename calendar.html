@@ -12,6 +12,8 @@
     <meta property="og:url" content="https://umanitobaguesser.ca/calendar.html">
     <meta property="og:type" content="website">
     <link rel="shortcut icon" href="./assets/logo-384.webp" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="./static/main.css">
     <link rel="stylesheet" href="./static/calendar.css">
     <script defer src="https://kit.fontawesome.com/edb895a006.js" crossorigin="anonymous"></script>
@@ -45,10 +47,28 @@
     </nav>
 
     <main class="calMain">
+        <nav class="study-bar" aria-label="Student tools">
+            <a href="./calendar.html" aria-current="page">Class Calendar</a>
+            <a href="./degree.html">My Degree</a>
+            <span class="study-sep" aria-hidden="true"></span>
+            <a href="https://aurora.umanitoba.ca/" target="_blank" rel="noopener">Aurora <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            <a href="https://universityofmanitoba.desire2learn.com/d2l/home" target="_blank" rel="noopener">UM Learn <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+        </nav>
+
         <header class="cal-hero">
             <h1>Class Calendar</h1>
-            <p>UManitoba doesn't let you export your timetable, so we did. Find your classes, check your week, see your final exams, and download one file that adds everything to Google Calendar, Apple Calendar or Outlook.</p>
+            <p>Pick your Winter 2027 classes and add them all to your phone or laptop calendar.</p>
         </header>
+
+        <!-- From UM's Academic Schedule. Past dates hide themselves. -->
+        <ul class="key-dates" id="keyDates" aria-label="Winter 2027 key dates">
+            <li data-until="2027-01-07"><b>Jan 7</b> Classes start</li>
+            <li data-until="2027-01-20"><b>Jan 20</b> Last day to drop without a VW</li>
+            <li data-until="2027-02-03"><b>Feb 3</b> Fees due</li>
+            <li data-until="2027-02-19"><b>Feb 15&ndash;19</b> Term break</li>
+            <li data-until="2027-03-22"><b>Mar 22</b> VW deadline</li>
+            <li data-until="2027-04-12"><b>Apr 12</b> Last day of classes</li>
+        </ul>
 
         <!-- Final exam lookup: shown once static/exams.json loads -->
         <section class="cal-card ex-lookup" id="exLookup" aria-labelledby="exLookupTitle" hidden>
@@ -56,7 +76,6 @@
                 <h2 id="exLookupTitle"><span class="ex-ico" aria-hidden="true"><i class="fa-solid fa-file-pen"></i></span> Final exam lookup</h2>
                 <span class="ex-term" id="exLookupTerm"></span>
             </div>
-            <p class="muted">Start typing a course code or name and your finals show up instantly. Separate courses with commas. Add your classes below to get them in your calendar with reminders.</p>
             <label class="sr-only" for="exLookupQ">Course codes</label>
             <div class="search-box">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -77,7 +96,7 @@
                 </div>
 
                 <div class="filters">
-                    <div class="seg" id="termSeg" role="group" aria-label="Term">
+                    <div class="seg" id="termSeg" role="group" aria-label="Term" hidden>
                         <button type="button" data-term="all" class="on">All terms</button>
                         <button type="button" data-term="F">Fall 2026</button>
                         <button type="button" data-term="W">Winter 2027</button>
@@ -106,7 +125,7 @@
                     <span class="count-badge" id="countBadge">0</span>
                 </div>
 
-                <p class="muted" id="emptyState">No classes yet. Search on the left and press <strong>Add</strong>.</p>
+                <p class="muted" id="emptyState">No classes yet. Search for a course and press <strong>Add</strong>.</p>
                 <div id="selList" class="sel-list"></div>
                 <div id="notices" class="notices"></div>
                 <div id="myExams" class="my-exams" hidden></div>
@@ -151,7 +170,9 @@
         </div>
 
         <section class="cal-card cal-help" aria-labelledby="helpTitle">
-            <h2 id="helpTitle">3. Add the file to your calendar</h2>
+            <h2 id="helpTitle">3. Add it to your calendar</h2>
+            <details class="help-all" id="helpAll">
+            <summary>How do I add this?</summary>
             <div class="help-grid">
                 <details>
                     <summary>iPhone or iPad</summary>
@@ -170,16 +191,8 @@
                     <p>In Outlook on the web, go to <strong>Calendar → Add calendar → Upload from file</strong>. In the desktop app use <strong>File → Open &amp; Export → Import/Export</strong>.</p>
                 </details>
             </div>
-            <h3>Good to know</h3>
-            <ul class="notes">
-                <li>This is an unofficial, ad-free tool built from UM's public class schedule and the Registrar's public <a href="https://umanitoba.ca/registrar/final-exams/final-exam-schedule" target="_blank" rel="noopener">final exam schedule</a>. Always confirm your timetable and exams in Aurora (the <strong>My Exams</strong> card).</li>
-                <li>Exam dates, times and rooms can change. We update this page when the Registrar does, but Aurora is the official source.</li>
-                <li>Room locations aren't in the public schedule, so events don't have one.</li>
-                <li>Classes with no set meeting time (like online or flexible courses) are listed but can't be added to a calendar.</li>
-                <li>Some programs, like Medicine, Pharmacy, Occupational Therapy and Physical Therapy, have different term breaks. Turn off "Skip UM holidays" and delete those days yourself if that's you.</li>
-                <li>Downloading the file again after changing classes won't create duplicates in most calendar apps, because every event has a fixed ID.</li>
-                <li>Your selected classes are saved only in your browser. Nothing is sent to a server.</li>
-            </ul>
+            </details>
+            <p class="cal-fine">Unofficial and ad-free, built from UM's public class schedule. Times can change, so check <a href="https://aurora.umanitoba.ca/" target="_blank" rel="noopener">Aurora</a>. Some programs have different breaks: see the <a href="https://catalog.umanitoba.ca/undergraduate-studies/academic-schedule/" target="_blank" rel="noopener">Academic Schedule</a>. Your classes are saved only in this browser.</p>
         </section>
     </main>
 
@@ -191,8 +204,8 @@
     <footer>
         <div class="footer-container">
             <div class="footer-bottom" style="margin-top:0;border-top:none;padding-top:0">
-                <nav class="footer-links" aria-label="Site pages"><a href="./index.html">Home</a><a href="./how-to-play.html">How to Play</a><a href="./leaderboard.html">Leaderboard</a><a href="./calendar.html">Class Calendar</a><a href="./about.html">About &amp; FAQ</a><a href="./privacy.html">Privacy Policy</a><a href="mailto:umanitobaguesser@gmail.com">Contact</a></nav>
-                <p>&copy; 2026 UManitoba Guesser | Built by Bisons for Bisons 🦬</p>
+                <nav class="footer-links" aria-label="Site pages"><a href="./index.html">Home</a><a href="./how-to-play.html">How to Play</a><a href="./leaderboard.html">Leaderboard</a><a href="./calendar.html">Class Calendar</a><a href="./degree.html">My Degree</a><a href="./about.html">About &amp; FAQ</a><a href="./privacy.html">Privacy Policy</a><a href="mailto:umanitobaguesser@gmail.com">Contact</a></nav>
+                <p>&copy; 2026&ndash;2027 UManitoba Guesser | Built by Bisons for Bisons 🦬</p>
             </div>
         </div>
     </footer>

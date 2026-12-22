@@ -2,6 +2,21 @@
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--text-muted); }
 
+/* Tabs + quick links on the calendar and degree pages */
+.study-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-bottom: 26px; }
+.study-bar a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 16px; font-weight: 600; font-size: 0.95rem; color: var(--text-main); background: var(--card-bg); border: 2px solid var(--line-strong); border-radius: var(--radius-pill); transition: transform 0.15s var(--ease-out), border-color 0.15s; }
+.study-bar a:hover { border-color: var(--secondary-color); transform: translateY(-2px); }
+.study-bar a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.study-bar a[aria-current] { color: #fff; background: var(--primary-color); border-color: var(--primary-color); }
+.study-bar i { font-size: 0.75rem; color: var(--text-muted); }
+.study-sep { width: 2px; height: 26px; background: var(--line-strong); }
+.key-dates { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 0 0 28px; font-size: 0.92rem; color: var(--text-muted); }
+.key-dates li[hidden] { display: none; }
+.key-dates b { color: var(--heading); }
+.cal-fine { margin-top: 16px; font-size: 0.9rem; line-height: 1.6; color: var(--text-muted); }
+.cal-fine a { color: var(--heading); text-decoration: underline; }
+@media (max-width: 600px) { .study-sep { display: none; } .study-bar a { flex: 1 1 40%; justify-content: center; } }
+
 .calMain { max-width: 1200px; margin: 0 auto; padding: 40px 20px 0; }
 
 .cal-hero { text-align: center; max-width: 760px; margin: 0 auto 32px; animation: rise 0.5s var(--ease-out) both; }
@@ -206,6 +221,8 @@
 /* ---------- Help ---------- */
 .cal-help { margin-top: 24px; }
 .help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
+.seg[hidden] { display: none !important; }
+.cal-help .help-grid { padding-bottom: 14px; }
 .cal-help details {
     background: var(--surface);
     border: 2px solid var(--line);
@@ -220,9 +237,6 @@
 .cal-help summary::after { content: "+"; font-size: 1.3rem; line-height: 1; color: var(--heading); transition: transform 0.25s var(--ease-pop); }
 .cal-help details[open] summary::after { transform: rotate(45deg); }
 .cal-help details p { margin: -4px 0 14px; line-height: 1.6; font-size: 0.95rem; animation: fadeIn 0.25s ease; }
-.notes { margin: 10px 0 0 20px; list-style: disc; }
-.notes li { line-height: 1.6; margin-bottom: 6px; color: var(--text-main); }
-.notes a { color: var(--heading); text-decoration: underline; }
 
 /* ---------- Mobile bar + toast ---------- */
 .mobile-bar {

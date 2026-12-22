@@ -192,7 +192,7 @@
                 <div class="sec-info">
                     <div class="sec-top">
                         <strong class="sec-id">${escHtml(sec.s)}</strong>
-                        <span class="term-badge ${sec.T}">${termName(sec.T)}</span>
+                        ${el.termSeg.hidden ? '' : `<span class="term-badge ${sec.T}">${termName(sec.T)}</span>`}
                         <span class="crn">CRN ${escHtml(sec.n)}</span>
                     </div>
                     ${meetingLines(sec).map(l => `<div>${escHtml(l)}</div>`).join('')}
@@ -355,7 +355,7 @@
     const LOOKUP_MAX = 12;
     function lookupMatches(raw) {
         const codes = Object.keys(exams.exams);
-        const titleOf = (c) => (courses.find(x => x.code === c) || {}).title || '';
+        const titleOf = (c) => (courses.find(x => x.code === c) || {}).title || (exams.titles || {})[c] || '';
         const picked = [], seen = new Set();
         let extra = 0;
         const add = (c) => { if (!seen.has(c)) { seen.add(c); picked.push(c); } };
@@ -519,7 +519,8 @@
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        toast('Calendar file downloaded. See step 3 to add it.');
+        toast('Calendar file downloaded. Step 3 shows how to add it.');
+        $('helpAll').open = true;
     }
 
     // ---------- events ----------
@@ -601,7 +602,11 @@
 
     // ---------- start ----------
     async function init() {
-        el.breakList.textContent = C.BREAKS.map(b => `${b.label} (${b.from === b.to ? C.fmtMD(b.from) : `${C.fmtMD(b.from)}–${C.fmtMD(b.to)}`})`).join(', ');
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Winnipeg' });
+        document.querySelectorAll('#keyDates li').forEach(li => { li.hidden = li.dataset.until < today; });
+        const breaks = C.BREAKS.filter(b => b.to >= today);
+        el.skipBreaks.closest('label').hidden = !breaks.length;
+        el.breakList.textContent = breaks.map(b => `${b.label} (${b.from === b.to ? C.fmtMD(b.from) : `${C.fmtMD(b.from)}–${C.fmtMD(b.to)}`})`).join(', ');
         const o = load(OPTS_KEY, {});
         if (o.reminder != null) el.reminder.value = o.reminder;
         if (o.skipBreaks != null) el.skipBreaks.checked = !!o.skipBreaks;
@@ -625,11 +630,15 @@
             return;
         }
 
+        // One term loaded: no need to choose
+        const terms = new Set(sections.map(s => s.T));
+        el.termSeg.hidden = terms.size < 2;
         el.termSeg.querySelector('[data-term="F"]').textContent = termName('F');
         el.termSeg.querySelector('[data-term="W"]').textContent = termName('W');
 
         exams = await examsLoad;
-        if (exams && exams.exams && exams.meta) {
+        // The lookup leaves the page once the last exam day is over
+        if (exams && exams.exams && exams.meta && exams.meta.last >= today) {
             examT = /^Winter/.test(exams.meta.term) ? 'W' : 'F';
             $('exLookup').hidden = false;
             $('exLookupTerm').textContent = `${exams.meta.term}: ${C.fmtMD(exams.meta.first)} to ${C.fmtMD(exams.meta.last)}`;
@@ -640,8 +649,11 @@
 
         buildIndex();
         selected = load(STORE_KEY, []).filter(n => byCrn.has(n));
+        const ask = new URLSearchParams(location.search).get('q');   // links from My Degree
+        if (ask) el.q.value = ask.slice(0, 60);
         search();
         renderSchedule();
+        if (ask) el.q.scrollIntoView({ block: 'center' });
     }
 
     init();

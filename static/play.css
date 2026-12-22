@@ -21,7 +21,7 @@
     max-width: 900px;
     width: 100%;
     /* opacity only: a transform here would trap the fixed-position photo viewer */
-    animation: fadeIn 0.4s ease both;
+    animation: fadeIn 0.4s ease backwards;   /* "both" would trap the photo viewer under the site header */
 }
 
 /* ---------- Round + timer HUD ---------- */
@@ -172,7 +172,8 @@
     transition: opacity 0.2s ease;
 }
 
-.viewer.hidden { opacity: 0; pointer-events: none; }
+/* visibility: keyboard users must not land on buttons they can't see */
+.viewer.hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s 0.2s; }
 
 .viewer-bar {
     position: absolute;
@@ -221,6 +222,7 @@
 }
 
 .pin-marker { background: none; border: none; }
+.pin-marker svg { animation: pinDrop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
 .pin-marker img { width: 100%; height: 100%; display: block; animation: pinDrop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes pinDrop { from { transform: translateY(-26px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 /* Coloured guess pins (static/pins.js): the tip is the scored spot */
@@ -331,6 +333,8 @@
 
 .modal.hidden {
     opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0s 0.25s;
     pointer-events: none;
 }
 
@@ -359,6 +363,8 @@
     line-height: 1.55;
     font-weight: 500;
 }
+
+.feedback-go { margin-top: 22px; min-width: 190px; min-height: 54px; font-size: 1.15rem; }
 
 .modal-close {
     position: absolute;
@@ -427,7 +433,8 @@
     .map-container { height: 320px; }
     .magnifier-lens { width: 140px; height: 140px; }
     .round-result { flex-direction: column; gap: 4px; }
-    .game-ui { flex-direction: column-reverse; align-items: stretch; }
+    .game-ui { flex-direction: column; align-items: stretch; }
+    .timer-wrap { position: sticky; top: 72px; z-index: 20; }   /* the clock stays in view while you use the map */
     .gameButtons { width: 100%; }
     .gameButtons button { flex: 1 1 0; min-width: 0; }
     .gameButtons #guessButton { flex-basis: 100%; min-height: 54px; font-size: 1.15rem; }
@@ -439,25 +446,6 @@
 @media (prefers-reduced-motion: reduce) {
     .timer-bar, .pin-marker img, .round-result, .photo-wrap.loading::after, .viewer, .magnifier-lens { animation: none; transition: none; }
 }
-
-/* ---------- Bot check (Cloudflare Turnstile; only shown if a click is needed) ---------- */
-.captcha-box {
-    position: fixed;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    z-index: 2100;
-    padding: 18px 20px 14px;
-    background: var(--card-bg);
-    border: 2px solid var(--line);
-    border-top: 6px solid var(--secondary-color);
-    border-radius: var(--radius-lg);
-    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18), var(--shadow-lg);
-    text-align: center;
-    max-width: calc(100vw - 32px);
-}
-.captcha-box[hidden] { display: none; }
-.captcha-box p { font-weight: 600; margin-bottom: 10px; }
 
 /* ---------- Leaderboard sidebar (wide screens only) ---------- */
 .side-board { display: none; }

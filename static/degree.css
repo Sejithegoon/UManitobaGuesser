@@ -1,0 +1,57 @@
+/* static/degree.css  (My Degree page; shares calendar.css) */
+.deg { max-width: 860px; }
+.deg-pick label { display: block; font-weight: 700; margin-bottom: 6px; }
+.deg-pick label small { font-weight: 400; color: var(--text-muted); }
+.deg-pick select { width: 100%; min-height: 50px; padding: 8px 12px; margin-bottom: 14px; font: inherit; color: var(--text-main); background: var(--surface); border: 2px solid var(--line-strong); border-radius: var(--border-radius); }
+.deg-pick select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.deg-pick #degMsg:empty { display: none; }
+
+/* Progress: stays in view while you tick */
+.deg-bar { position: sticky; top: 82px; z-index: 50; margin: 20px 0; padding: 14px 18px; background: var(--card-bg); border: 2px solid var(--line-strong); border-radius: var(--border-radius); box-shadow: var(--shadow-md); display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; }
+.deg-nums strong { font-size: 1.35rem; color: var(--heading); }
+.deg-left { color: var(--text-muted); margin-left: 6px; }
+.deg-track { grid-column: 1 / -1; height: 12px; border-radius: var(--radius-pill); background: var(--line-strong); overflow: hidden; }
+.deg-track div { height: 100%; width: 100%; background: var(--secondary-color); border-radius: inherit; transform: scaleX(0); transform-origin: left; transition: transform 0.5s var(--ease-out); }
+.deg-hide { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 0.92rem; cursor: pointer; }
+.deg input[type="checkbox"] { flex: none; width: 22px; height: 22px; accent-color: var(--primary-color); cursor: pointer; }
+
+.deg .cal-card { margin-bottom: 20px; }
+.deg-next p { margin-bottom: 12px; }
+.deg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.deg-chips a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; font-weight: 600; color: var(--heading); background: var(--surface); border: 2px solid var(--line-strong); border-radius: var(--radius-pill); }
+.deg-chips a:hover { border-color: var(--secondary-color); }
+
+.yr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.yr-head span { color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+.req { padding: 6px 0; border-top: 2px solid var(--line); }
+.req.done > .req-line .req-t, .crs.done .crs-t { color: var(--text-muted); }
+.req-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.req-t { font-weight: 600; line-height: 1.4; }
+.req-h { flex: none; color: var(--text-muted); font-size: 0.9rem; font-weight: 600; }
+.req.done > .req-line .req-h { color: var(--success); }
+.crs { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 4px 0; }
+.crs label { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; line-height: 1.35; }
+.crs input:checked { animation: tickPop 0.3s var(--ease-pop); }
+@keyframes tickPop { 50% { transform: scale(1.3); } }
+.crs-t b { color: var(--heading); margin-right: 6px; }
+.crs small { display: block; color: var(--text-muted); }
+.crs a { flex: none; font-size: 0.88rem; font-weight: 600; color: var(--heading); text-decoration: underline; padding: 12px 0; }
+.opts-list { margin: 0 0 6px 6px; padding-left: 14px; border-left: 3px solid var(--line-strong); }
+.opts-list .sub { padding: 8px 0 2px; font-weight: 600; font-size: 0.92rem; color: var(--text-muted); }
+.stepper { flex: none; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.stepper button { width: 44px; height: 44px; padding: 0; font-size: 1.3rem; color: var(--text-main); background: var(--surface); border: 2px solid var(--line-strong); border-radius: 12px; }
+.stepper button:disabled { opacity: 0.35; }
+.stepper span { min-width: 58px; text-align: center; }
+.req-note { padding: 10px 0; border-top: 2px solid var(--line); color: var(--text-muted); font-size: 0.92rem; line-height: 1.5; }
+.hide-done .req.done, .hide-done .yr.done { display: none; }
+@media (max-width: 768px) { .deg-bar { top: 76px; padding: 10px 14px; } }
+@media (max-width: 480px) { .req-line.by-hand { flex-wrap: wrap; padding: 6px 0; } }
+.crs-t b { white-space: nowrap; }
+.crs.done a { display: none; }
+@media (max-width: 600px) {
+    .deg-bar { grid-template-columns: 1fr; gap: 4px; }
+    .deg-hide { min-height: 36px; }
+    .crs { flex-wrap: wrap; gap: 0 12px; }
+    .crs label { flex: 1 1 100%; }
+    .crs a { margin-left: 34px; padding: 2px 0 12px; }
+}

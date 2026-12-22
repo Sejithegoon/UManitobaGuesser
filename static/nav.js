@@ -46,6 +46,20 @@
     window.matchMedia('(min-width: 769px)').addEventListener('change', e => { if (e.matches) setOpen(false); });
 })();
 
+/* Confetti from one spot: Bullseye, a finished degree, holiday presents */
+window.UMGBurst = function (x, y, count = 40, colors = ['#e6a10b', '#dd4a4f', '#4ad06a', '#5aa2f0']) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const reach = 60 + count * 2;
+    for (let i = 0; i < count; i++) {
+        const d = document.createElement('span');
+        const s = 5 + Math.random() * 6, a = Math.random() * Math.PI * 2, far = 40 + Math.random() * reach;
+        d.style.cssText = `position:fixed;z-index:1950;left:${x}px;top:${y}px;width:${s}px;height:${s * 0.7}px;border-radius:2px;pointer-events:none;background:${colors[i % colors.length]}`;
+        document.body.append(d);
+        d.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * far}px, ${Math.sin(a) * far + 70}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }],
+            { duration: 800 + Math.random() * 600, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' }).onfinish = () => d.remove();
+    }
+};
+
 /* Holiday theme: only loaded while config.js says it's on */
 if (window.UMG_FESTIVE) {
     document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: './static/festive.css' }));

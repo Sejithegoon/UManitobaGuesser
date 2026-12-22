@@ -41,7 +41,7 @@
         wrap.addEventListener('click', () => {
             wrap.classList.remove('go'); void wrap.offsetWidth; wrap.classList.add('go');
             const r = wrap.getBoundingClientRect();
-            burst(r.left + r.width / 2, r.top + r.height * 0.1, ['#ffffff', '#cfe0f7', '#9db8dc']);
+            window.UMGBurst(r.left + r.width / 2, r.top + r.height * 0.1, 26, ['#ffffff', '#cfe0f7', '#9db8dc']);
         });
     });
     const nav = document.querySelector('.nav');
@@ -63,6 +63,7 @@
 
     function size() {
         const d = Math.min(2, window.devicePixelRatio || 1);
+        if (flakes.length && window.innerWidth === W && Math.abs(window.innerHeight - H) < 160) return;   // just the phone's address bar
         W = window.innerWidth; H = window.innerHeight;
         canvas.width = W * d; canvas.height = H * d;
         ctx.setTransform(d, 0, 0, d, 0, 0);
@@ -106,19 +107,6 @@
     size();
     snow();
 
-    // A small pop of dots from one spot
-    function burst(x, y, colors) {
-        if (calm) return;
-        for (let i = 0; i < 26; i++) {
-            const d = el('span');
-            const s = 4 + Math.random() * 6, a = Math.random() * Math.PI * 2, far = 40 + Math.random() * 90;
-            d.style.cssText = `position:fixed;z-index:950;left:${x}px;top:${y}px;width:${s}px;height:${s}px;border-radius:50%;pointer-events:none;background:${colors[i % colors.length]}`;
-            document.body.append(d);
-            d.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * far}px, ${Math.sin(a) * far + 70}px)`, opacity: 0 }],
-                { duration: 700 + Math.random() * 500, easing: 'cubic-bezier(0.2, 0.7, 0.4, 1)' }).onfinish = () => d.remove();
-        }
-    }
-
     // ---------- Present hunt ----------
     const hunt = el('div', 'hunt' + (inGame ? ' in-page' : ''));
     hunt.innerHTML = `<div class="hunt-panel" id="huntPanel" role="region" aria-label="Holiday present hunt" hidden></div>
@@ -159,10 +147,11 @@
         spot.append(g);
         g.addEventListener('click', () => {
             const r = g.getBoundingClientRect();
-            found.push(page);
+            try { found = JSON.parse(read(FOUND_KEY) || '[]').filter(k => ALL.includes(k)); } catch (e) { /* keep ours */ }   // another tab may have found some
+            if (!found.includes(page)) found.push(page);
             write(FOUND_KEY, JSON.stringify(found));
             g.classList.add('open');
-            burst(r.left + 24, r.top + 24, ['#e6a10b', '#dd4a4f', '#4ad06a', '#5aa2f0']);
+            window.UMGBurst(r.left + 24, r.top + 24);
             setTimeout(() => g.remove(), 600);
             draw();
             btn.classList.add('pop');

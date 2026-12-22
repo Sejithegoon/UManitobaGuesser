@@ -51,13 +51,14 @@
     let lastPoll = 0;
     let chan = null;
     const clock = { round: 0, starts: 0, deadline: 0, next: 0 };   // performance.now() times
-    let shownRound = 0;           // round whose photo is on screen
-    let revealedRound = 0;        // round whose answer is drawn
+    let shownRound = '';          // roundKey() of the photo on screen
+    let revealedRound = '';       // roundKey() of the answer drawn
     let pinLatLng = null;
     let myPin = null;
     let layers = [];
     let busy = false;
     let finalShown = false;
+    let visit = 0;                // goes up on every enter/leave, so late replies can tell they're stale
     let map = null;
     let finalMap = null;
 
@@ -77,6 +78,12 @@
         const el = $(id);
         el.textContent = text || '';
         el.hidden = !text;
+    }
+
+    // Only touch a list when it changed: redrawing replays the row animations and drops focus
+    const drawn = {};
+    function setList(id, html) {
+        if (drawn[id] !== html) $(id).innerHTML = drawn[id] = html;
     }
 
     function setSection(name) {
@@ -172,7 +179,7 @@
     }));
 
     function remember() {
-        try { sessionStorage.setItem(SESSION_KEY, lobbyCode); } catch (e) { /* fine */ }
+        try { sessionStorage.setItem(SESSION_KEY, `${lobbyCode} ${lobbyId}`); } catch (e) { /* fine */ }
         history.replaceState(null, '', `./lobby.html?code=${lobbyCode}`);
     }
     function forget() {
@@ -180,26 +187,28 @@
     }
 
     async function enter(state) {
+        const mine = ++visit;
         lobbyId = state.lobby.id;
         lobbyCode = state.lobby.code;
         remember();
         render(state);
         schedulePoll();
-        if (!chan) {
-            try { chan = await api.lobby.channel(lobbyCode, pollSoon); } catch (e) { chan = null; /* polling still works */ }
-        }
+        try {
+            const c = await api.lobby.channel(lobbyCode, pollSoon);
+            if (mine === visit) chan = c;
+            else c.close();   // left while it was connecting
+        } catch (e) { /* polling still works */ }
     }
 
     // Tell everyone else to refresh now (the server state is the truth)
     function ping() { if (chan) chan.ping(); }
 
     function leftLobby(message) {
+        visit++;
         clearTimeout(pollTimer);
         if (chan) { chan.close(); chan = null; }
         lobbyId = lobbyCode = st = null;
-        shownRound = revealedRound = 0;
-        finalShown = false;
-        closeFinal();
+        newGame();
         forget();
         history.replaceState(null, '', './lobby.html');
         setSection('entry');
@@ -232,11 +241,12 @@
     async function poll() {
         if (!lobbyId || polling) return;
         polling = true;
+        const mine = visit;
         lastPoll = performance.now();
         try {
             render(await api.lobby.state(lobbyId));
         } catch (err) {
-            if (err && err.message === 'lobby_not_found') { polling = false; leftLobby('You are no longer in that lobby.'); return; }
+            if (mine === visit && err && err.message === 'lobby_not_found') { polling = false; leftLobby('You are no longer in that lobby.'); return; }
             console.warn('lobby poll failed', err);
         }
         polling = false;
@@ -255,16 +265,14 @@
     // Render
     // =====================================================================
     function render(s) {
+        if (s.lobby.id !== lobbyId) return;   // a late reply for a lobby we've left
         st = s;
         const status = s.lobby.status;
         if (status === 'closed') { leftLobby('That lobby has closed.'); return; }
+        // Rematch. A background tab can miss the short "waiting" state (or a whole game), so
+        // after the final standings any other round means a new game.
+        if (status === 'waiting' ? shownRound : finalShown && roundKey(s.round) !== shownRound) newGame();
         if (status === 'waiting') {
-            if (finalShown || shownRound) {   // host started a rematch
-                finalShown = false;
-                shownRound = revealedRound = 0;
-                closeFinal();
-                clearLayers();
-            }
             setSection('wait');
             renderWait();
             return;
@@ -272,6 +280,16 @@
         setSection('game');
         renderGame();
         if (status === 'finished') renderFinal();
+    }
+
+    // Round numbers repeat after a rematch; number + photo doesn't
+    const roundKey = (r) => `${r.round_no} ${r.photo}`;
+
+    function newGame() {
+        finalShown = false;
+        shownRound = revealedRound = '';
+        closeFinal();
+        clearLayers();
     }
 
     // ---------- Waiting room ----------
@@ -292,7 +310,7 @@
         const players = active();
         $('codeBig').textContent = L0.code;
         $('playerCount').textContent = `${players.length} / 8`;
-        $('waitPlayers').innerHTML = players.map(p => playerRow(p, { kick: st.is_host })).join('');
+        setList('waitPlayers', players.map(p => playerRow(p, { kick: st.is_host })).join(''));
 
         const host = st.is_host;
         segSet('setMode', L0.mode, !host);
@@ -346,6 +364,7 @@
     });
 
     function inviteLink() { return `${SITE_URL}/lobby.html?code=${lobbyCode}`; }
+    const COPY_LABEL = $('copyLinkBtn').innerHTML;
     async function copyInvite() {
         const link = inviteLink();
         try {
@@ -354,9 +373,8 @@
         try {
             await navigator.clipboard.writeText(link);
             const btn = $('copyLinkBtn');
-            const old = btn.innerHTML;
             btn.textContent = 'Link copied!';
-            setTimeout(() => { btn.innerHTML = old; }, 1800);
+            setTimeout(() => { btn.innerHTML = COPY_LABEL; }, 1800);
         } catch (e) {
             window.prompt('Copy this invite link:', link);
         }
@@ -402,7 +420,7 @@
         const r = st.round;
         if (!r) return;
         const L0 = st.lobby;
-        if (r.round_no !== shownRound) newRound(r);
+        if (roundKey(r) !== shownRound) newRound(r);
         syncClock(r);
 
         const mult = isDuels() && r.multiplier > 1 ? ` · ×${Number(r.multiplier)} DAMAGE` : '';
@@ -412,14 +430,14 @@
         // Back after a refresh: put my locked-in pin back
         if (r.my_guess && !myPin && !r.resolved) placePin(L.latLng(r.my_guess.lat, r.my_guess.lng), true);
 
-        if (r.resolved && revealedRound !== r.round_no) reveal();
+        if (r.resolved && revealedRound !== roundKey(r)) reveal();
         renderScoreboard();
         renderButtons();
         tick();
     }
 
     function newRound(r) {
-        shownRound = r.round_no;
+        shownRound = roundKey(r);
         clearLayers();
         map.setView(CAMPUS_CENTER, 17, { animate: false });
         const wrap = $('photoWrap');
@@ -477,7 +495,11 @@
             })
             .catch(err => {
                 busy = false;
-                if (err && (err.message === 'round_closed' || err.message === 'already_guessed')) setHint("⏰ Too late! Time ran out before your guess arrived.");
+                if (err && err.message === 'already_guessed') {
+                    setHint('🔒 Your first guess is already locked in. Waiting for everyone else…');
+                    if (myPin) map.removeLayer(myPin);   // the next refresh puts it where the server has it
+                    myPin = pinLatLng = null;
+                } else if (err && err.message === 'round_closed') setHint("⏰ Too late! Time ran out before your guess arrived.");
                 else { console.error(err); setHint('⚠️ Couldn’t send your guess. Try again.'); }
                 renderButtons();
                 pollSoon();
@@ -533,7 +555,7 @@
     // Answer + everyone's pins, joined by lines
     function reveal() {
         const r = st.round;
-        revealedRound = r.round_no;
+        revealedRound = roundKey(r);
         if (myPin) { map.removeLayer(myPin); myPin = null; }
         pinLatLng = null;
         const answer = L.latLng(r.answer.lat, r.answer.lng);
@@ -604,7 +626,7 @@
                    `<span class="ls-main"><span class="ls-name">${esc(p.nickname)}${p.is_host ? ' <span title="Host">👑</span>' : ''}</span>${status}${hp}</span>` +
                    `<span class="ls-num">${(isDuels() ? p.hp : p.total_score).toLocaleString()}</span></li>`;
         });
-        $('gamePlayers').innerHTML = list.join('');
+        setList('gamePlayers', list.join(''));
         $('sideTitle').textContent = isDuels() ? 'Health' : 'Scoreboard';
     }
 
@@ -758,10 +780,17 @@
             api.auth.profile().then(p => { if (p && p.username && !$('nickInput').value) $('nickInput').value = p.username.slice(0, 16); }).catch(() => {});
         }
 
-        // Refreshed mid-game: rejoin silently
-        let was = null;
-        try { was = sessionStorage.getItem(SESSION_KEY); } catch (e) { /* fine */ }
-        if (code && was === code && NICK_RE.test(saved)) { join(code, saved, true); return; }
+        // Refreshed: carry on where we were. lobby_state also works on the final screen, where
+        // joining by code is refused; join is for anyone who counts as having left.
+        let was = [];
+        try { was = (sessionStorage.getItem(SESSION_KEY) || '').split(' '); } catch (e) { /* fine */ }
+        if (code && was[0] === code) {
+            busy = true;
+            const state = was[1] ? await api.lobby.state(was[1]).catch(() => null) : null;
+            busy = false;
+            if (state && state.lobby.status !== 'closed') { enter(state); return; }
+            if (NICK_RE.test(saved)) { join(code, saved, true); return; }
+        }
         (code ? $('nickInput').value ? $('joinBtn') : $('nickInput') : $('nickInput')).focus();
     }
     init();

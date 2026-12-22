@@ -16,6 +16,17 @@
         else { btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; }
     }
 
+    // Every button that talks to the server: show progress, report any error, restore the button
+    async function attempt(btn, label, work) {
+        busy(btn, true, label);
+        try { await work(); }
+        catch (err) { msg(explain(err), 'err'); }
+        busy(btn, false);
+    }
+    function onSubmit(formId, btnId, label, work) {
+        $(formId).addEventListener('submit', (e) => { e.preventDefault(); attempt($(btnId), label, work); });
+    }
+
     const FRIENDLY = {
         email_address_not_authorized: "Sign-in emails aren't switched on for everyone yet. Please try again soon.",
         over_email_send_rate_limit: 'Too many emails just now. Please wait a minute and try again.',
@@ -47,17 +58,27 @@
     }
 
     // ---------- Render ----------
-    async function render() {
-        msg('');
+    // note: a message to keep on screen, such as "You're verified!"
+    async function render(note, kind) {
+        msg(note, kind);
         if (!api || !api.accounts) { show('stOff'); return; }
-        let session;
-        try { session = await api.auth.session(); } catch (e) { show('stOff'); return; }
-        if (!session || session.user.is_anonymous) {
-            show('stSignIn');
-            $('acctSub').textContent = 'Sign in with a one-time code. No password needed.';
+        let session, profile;
+        try {
+            session = await api.auth.session();
+            if (!session || session.user.is_anonymous) {
+                show('stSignIn');
+                $('acctSub').textContent = 'Sign in with a one-time code. No password needed.';
+                return;
+            }
+            // Ask for the scores at the same time as the profile, not after it
+            renderBests();
+            renderGames();
+            profile = await api.auth.profile();
+        } catch (e) {
+            $('stLoading').hidden = true;
+            if (!note) msg("Couldn't load your account. Check your connection and refresh the page.", 'err');
             return;
         }
-        const profile = await api.auth.profile();
         if (!profile) {
             show('stUsername');
             $('acctSub').textContent = 'Almost done: choose the name other players will see.';
@@ -71,69 +92,57 @@
         $('rename').value = profile.username;
         $('umBadge').hidden = !profile.is_um_verified;
         $('umPanel').hidden = !!profile.is_um_verified;
-        renderBests();
-        renderGames();
     }
 
-    function modeLabel(g) {
+    function modeLabel(g, unit) {
         const d = g.difficulty[0].toUpperCase() + g.difficulty.slice(1);
-        return `${d} · ${g.rounds_planned ? g.rounds_planned + ' rds' : 'Unlimited'}`;
+        return `${d} · ${g.rounds_planned ? g.rounds_planned + ' ' + unit : 'Unlimited'}`;
     }
     function gameRow(g, i, showRank) {
         const max = (g.rounds_planned || g.rounds_completed) * 5000;
         const when = new Date(g.finished_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
         return `<li>${showRank ? `<span class="g-rank">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}</span>` : ''}` +
             `<span class="g-main"><strong>${Number(g.total_score).toLocaleString()}</strong><span class="muted"> / ${max.toLocaleString()}</span>` +
-            `${g.is_ranked ? ' <span class="badge sm">Ranked</span>' : ''}<br><span class="muted">${modeLabel(g)} · ${when}</span></span></li>`;
+            `${g.is_ranked ? ' <span class="badge sm">Ranked</span>' : ''}<br><span class="muted">${modeLabel(g, 'rds')} · ${when}</span></span></li>`;
     }
+    // Empty lists go back to the page's own text, so one account never shows another's games
+    const EMPTY = { recent: $('recent').innerHTML, top: $('top').innerHTML, bests: $('bests').innerHTML };
+    function fill(id, rows, html) { $(id).innerHTML = rows && rows.length ? html(rows) : EMPTY[id]; }
+    const gameList = (ranked) => (rows) => `<ol class="game-list">${rows.map((g, i) => gameRow(g, i, ranked)).join('')}</ol>`;
+    const bestsTable = (rows) => '<table class="acct-table"><thead><tr><th>Mode</th><th>Best</th><th>Ranked best</th><th>Games</th></tr></thead><tbody>' +
+        rows.map(r => `<tr><td>${modeLabel(r, 'rounds')}</td><td>${Number(r.best_score).toLocaleString()}</td><td>${r.ranked_best == null ? '—' : Number(r.ranked_best).toLocaleString()}</td><td>${r.games_played}</td></tr>`).join('') +
+        '</tbody></table>';
+
     async function renderGames() {
         try {
             const [recent, top] = await Promise.all([api.auth.recentGames(), api.auth.topGames()]);
-            if (recent.length) $('recent').innerHTML = '<ol class="game-list">' + recent.map((g, i) => gameRow(g, i, false)).join('') + '</ol>';
-            if (top.length) $('top').innerHTML = '<ol class="game-list">' + top.map((g, i) => gameRow(g, i, true)).join('') + '</ol>';
+            fill('recent', recent, gameList(false));
+            fill('top', top, gameList(true));
         } catch (e) { /* history is optional */ }
     }
-
     async function renderBests() {
-        try {
-            const rows = await api.auth.myBests();
-            if (!rows || !rows.length) return;
-            const label = (r) => `${r.difficulty[0].toUpperCase()}${r.difficulty.slice(1)} · ${r.rounds_planned ? r.rounds_planned + ' rounds' : 'Unlimited'}`;
-            $('bests').innerHTML = '<table class="acct-table"><thead><tr><th>Mode</th><th>Best</th><th>Ranked best</th><th>Games</th></tr></thead><tbody>' +
-                rows.map(r => `<tr><td>${label(r)}</td><td>${Number(r.best_score).toLocaleString()}</td><td>${r.ranked_best == null ? '—' : Number(r.ranked_best).toLocaleString()}</td><td>${r.games_played}</td></tr>`).join('') +
-                '</tbody></table>';
-        } catch (e) { /* bests are optional */ }
+        try { fill('bests', await api.auth.myBests(), bestsTable); } catch (e) { /* bests are optional */ }
     }
 
     // ---------- Sign in ----------
-    $('emailForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
+    onSubmit('emailForm', 'emailBtn', 'Sending…', async () => {
         const email = $('email').value.trim();
-        busy($('emailBtn'), true, 'Sending…');
         msg('');
-        try {
-            pendingMode = await api.auth.sendCode(email);
-            pendingEmail = email;
-            $('codeEmail').textContent = email;
-            $('emailForm').hidden = true;
-            $('codeForm').hidden = false;
-            $('code').value = '';
-            $('code').focus();
-            msg('Code sent. Check your inbox.', 'ok');
-        } catch (err) { msg(explain(err), 'err'); }
-        busy($('emailBtn'), false);
+        pendingMode = await api.auth.sendCode(email);
+        pendingEmail = email;
+        $('codeEmail').textContent = email;
+        $('emailForm').hidden = true;
+        $('codeForm').hidden = false;
+        $('code').value = '';
+        $('code').focus();
+        msg('Code sent. Check your inbox.', 'ok');
     });
 
-    $('codeForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        busy($('codeBtn'), true, 'Checking…');
-        try {
-            await api.auth.verifyCode(pendingEmail, $('code').value.replace(/\D/g, ''), pendingMode);
-            $('codeForm').hidden = true;
-            $('emailForm').hidden = false;
-            await render();
-        } catch (err) { msg(explain(err), 'err'); }
-        busy($('codeBtn'), false);
+    onSubmit('codeForm', 'codeBtn', 'Checking…', async () => {
+        await api.auth.verifyCode(pendingEmail, $('code').value.replace(/\D/g, ''), pendingMode);
+        $('codeForm').hidden = true;
+        $('emailForm').hidden = false;
+        await render();
     });
 
     $('changeEmail').addEventListener('click', () => {
@@ -143,30 +152,34 @@
     });
 
     // ---------- Username ----------
+    const NAME_HINT = {
+        ok: '✓ Available',
+        taken: 'That name is taken.',
+        reserved: "That name can't be used.",
+        invalid: '3–20 letters, numbers or underscores only.'
+    };
+    const NAME_RULES = $('nameHint').textContent;
     let nameTimer;
     $('username').addEventListener('input', () => {
         clearTimeout(nameTimer);
         const v = $('username').value.trim();
         nameTimer = setTimeout(async () => {
-            if (!v) { $('nameHint').textContent = '3–20 letters, numbers or underscores. This is shown on the leaderboard.'; return; }
-            try {
-                const r = await api.auth.usernameAvailable(v);
-                $('nameHint').textContent = { ok: '✓ Available', taken: 'That name is taken.', reserved: "That name can't be used.", invalid: '3–20 letters, numbers or underscores only.' }[r] || '';
-            } catch (e) { /* hint only */ }
+            if (!v) { $('nameHint').textContent = NAME_RULES; return; }
+            try { $('nameHint').textContent = NAME_HINT[await api.auth.usernameAvailable(v)] || ''; } catch (e) { /* hint only */ }
         }, 300);
     });
 
     async function saveName(input, btn, hintEl) {
         const name = input.value.trim();
-        const r = await api.auth.usernameAvailable(name);
-        if (r !== 'ok') {
-            hintEl.textContent = { taken: 'That name is taken.', reserved: "That name can't be used.", invalid: '3–20 letters, numbers or underscores only.' }[r];
-            return false;
-        }
         busy(btn, true, 'Saving…');
-        try { await api.auth.saveUsername(name); return true; }
-        catch (err) { hintEl.textContent = /duplicate|unique/i.test(err.message) ? 'That name is taken.' : explain(err); return false; }
-        finally { busy(btn, false); }
+        try {
+            const r = await api.auth.usernameAvailable(name);
+            if (r === 'ok') { await api.auth.saveUsername(name); return true; }
+            hintEl.textContent = NAME_HINT[r] || '';
+        } catch (err) {
+            hintEl.textContent = /duplicate|unique/i.test(err.message) ? NAME_HINT.taken : explain(err);
+        } finally { busy(btn, false); }
+        return false;
     }
 
     $('nameForm').addEventListener('submit', async (e) => {
@@ -180,68 +193,50 @@
     });
 
     // ---------- UM verification ----------
-    $('umEmailForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        busy($('umEmailBtn'), true, 'Sending…');
+    onSubmit('umEmailForm', 'umEmailBtn', 'Sending…', async () => {
         msg('');
-        try {
-            await api.auth.umStart($('umEmail').value.trim());
-            $('umEmailForm').hidden = true;
-            $('umCodeForm').hidden = false;
-            $('umCode').focus();
-            msg('Code sent to your university email. It expires in 15 minutes.', 'ok');
-        } catch (err) { msg(explain(err), 'err'); }
-        busy($('umEmailBtn'), false);
+        await api.auth.umStart($('umEmail').value.trim());
+        $('umEmailForm').hidden = true;
+        $('umCodeForm').hidden = false;
+        $('umCode').focus();
+        msg('Code sent to your university email. It expires in 15 minutes.', 'ok');
     });
 
-    $('umCodeForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        busy($('umCodeBtn'), true, 'Verifying…');
-        try {
-            await api.auth.umConfirm($('umCode').value.trim());
-            msg("🎉 You're verified! Your 5, 10 and 20-round games now count on the leaderboard.", 'ok');
-            await render();
-        } catch (err) {
-            msg(explain(err), 'err');
+    onSubmit('umCodeForm', 'umCodeBtn', 'Verifying…', async () => {
+        try { await api.auth.umConfirm($('umCode').value.trim()); }
+        catch (err) {
+            // This code can't work any more: go back to asking for a new one
             if (['expired', 'too_many_attempts', 'email_in_use', 'no_request'].includes(err.reason)) {
                 $('umCodeForm').hidden = true;
                 $('umEmailForm').hidden = false;
             }
+            throw err;
         }
-        busy($('umCodeBtn'), false);
+        await render("🎉 You're verified! Your 5, 10 and 20-round games now count on the leaderboard.", 'ok');
     });
 
     // ---------- Sign out / delete ----------
-    $('signOutBtn').addEventListener('click', async () => {
+    $('signOutBtn').addEventListener('click', () => attempt($('signOutBtn'), 'Signing out…', async () => {
         await api.auth.signOut();
-        render();
-    });
+        await render();
+    }));
 
-    $('deleteStart').addEventListener('click', async () => {
+    $('deleteStart').addEventListener('click', () => {
         if (!window.confirm('Delete your account and all your scores? This cannot be undone.')) return;
-        const session = await api.auth.session();
-        busy($('deleteStart'), true, 'Sending code…');
-        try {
-            pendingEmail = session.user.email;
+        attempt($('deleteStart'), 'Sending code…', async () => {
+            pendingEmail = (await api.auth.session()).user.email;
             await api.auth.sendCode(pendingEmail);   // fresh sign-in code proves it's really you
             $('deleteForm').hidden = false;
             $('deleteCode').focus();
             msg('We emailed you a code to confirm.', 'ok');
-        } catch (err) { msg(explain(err), 'err'); }
-        busy($('deleteStart'), false);
+        });
     });
 
-    $('deleteForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        busy($('deleteBtn'), true, 'Deleting…');
-        try {
-            await api.auth.verifyCode(pendingEmail, $('deleteCode').value.replace(/\D/g, ''), 'signin');
-            await api.auth.deleteAccount();
-            $('deleteForm').hidden = true;
-            msg('Your account and all its data have been deleted.', 'ok');
-            render();
-        } catch (err) { msg(explain(err), 'err'); }
-        busy($('deleteBtn'), false);
+    onSubmit('deleteForm', 'deleteBtn', 'Deleting…', async () => {
+        await api.auth.verifyCode(pendingEmail, $('deleteCode').value.replace(/\D/g, ''), 'signin');
+        await api.auth.deleteAccount();
+        $('deleteForm').hidden = true;
+        await render('Your account and all its data have been deleted.', 'ok');
     });
 
     render();

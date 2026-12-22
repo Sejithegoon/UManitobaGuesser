@@ -13,6 +13,8 @@
     <meta property="og:url" content="https://umanitobaguesser.ca/">
     <meta property="og:type" content="website">
     <link rel="shortcut icon" href="./assets/logo-384.webp" type="image/x-icon">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="./static/main.css">
     <link rel="stylesheet" href="./static/index.css">
     <script defer src="https://kit.fontawesome.com/edb895a006.js" crossorigin="anonymous"></script>
@@ -73,8 +75,14 @@
                 <span class="stat-chip"><i class="fa-solid fa-gamepad" aria-hidden="true"></i><span class="sv" data-games data-short title="Games played"></span></span>
             </div>
 
+            <div class="hero-cta">
+                <a id="playLinkBtn" class="play-now" href="./play.html?diff=easy&rounds=5">Play now</a>
+            </div>
+
+            <details class="play-opts">
+            <summary><span id="optsNow">Easy, 5 rounds</span> <b>Change</b></summary>
             <div class="gameOptions">
-                <h3>Select Difficulty</h3>
+                <h3>Difficulty</h3>
                 <div class="options" id="difficultySelector">
                     <button class="easy selected" onclick="selectDifficulty('easy', this)">Easy</button>
                     <button class="medium" onclick="selectDifficulty('medium', this)">Medium</button>
@@ -82,8 +90,8 @@
                 </div>
             </div>
 
-            <div class="gameOptions" style="margin-top: 15px;">
-                <h3>Select Rounds</h3>
+            <div class="gameOptions">
+                <h3>Rounds</h3>
                 <div class="options" id="roundSelector">
                     <button class="selected" onclick="selectRounds('5', this)">5</button>
                     <button onclick="selectRounds('10', this)">10</button>
@@ -92,9 +100,7 @@
                 </div>
             </div>
 
-            <div class="hero-cta">
-                <a id="playLinkBtn" class="play-now" href="./play.html?diff=easy&rounds=5">Play now</a>
-            </div>
+            </details>
 
             <!-- More ways to play -->
             <div class="mode-cards">
@@ -109,8 +115,22 @@
                 <a class="mode-card" href="./lobby.html">
                     <span class="mode-icon friends" aria-hidden="true"><i class="fa-solid fa-user-group"></i></span>
                     <span class="mode-text">
-                        <strong>Play with Friends <span class="mode-tag new">New</span></strong>
-                        <span>Make a lobby, share the code, race your friends live. Party or Duels.</span>
+                        <strong>Play with Friends</strong>
+                        <span>Share a code and race your friends live.</span>
+                    </span>
+                </a>
+                <a class="mode-card" href="./calendar.html">
+                    <span class="mode-icon" aria-hidden="true"><i class="fa-solid fa-calendar-days"></i></span>
+                    <span class="mode-text">
+                        <strong>Class Calendar</strong>
+                        <span>Winter 2027 classes, straight to your phone.</span>
+                    </span>
+                </a>
+                <a class="mode-card" href="./degree.html">
+                    <span class="mode-icon daily" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+                    <span class="mode-text">
+                        <strong>My Degree <span class="mode-tag new">New</span></strong>
+                        <span>See what's left in your Science degree.</span>
                     </span>
                 </a>
             </div>
@@ -125,6 +145,8 @@
                     playLinks.forEach(link => { 
                         link.href = `./play.html?diff=${currentDiff}&rounds=${currentRounds}`; 
                     });
+                    const rounds = currentRounds === 'unlimited' ? 'unlimited rounds' : `${currentRounds} rounds`;
+                    document.getElementById('optsNow').textContent = `${currentDiff[0].toUpperCase()}${currentDiff.slice(1)}, ${rounds}`;
                 }
 
                 function selectDifficulty(diff, buttonElement) {
@@ -154,18 +176,18 @@
         <div class="howto-grid">
             <div class="howto-step">
                 <h3>1. Study the photo</h3>
-                <p>Each round shows a real photo taken somewhere on the University of Manitoba campus. Use the magnifier to zoom in on signs, doors and landmarks.</p>
+                <p>Every photo was taken somewhere on the University of Manitoba campus. Zoom in for clues.</p>
             </div>
             <div class="howto-step">
                 <h3>2. Drop your pin</h3>
-                <p>Click or tap the map where you think the photo was taken. You can move your pin as many times as you like before you guess.</p>
+                <p>Tap the map where you think it was taken. Move your pin until you're sure.</p>
             </div>
             <div class="howto-step">
                 <h3>3. Beat the clock</h3>
-                <p>Easy gives you 30 seconds, Medium 20 and Hard just 8. The closer your pin, the more points you earn, up to 5,000 per round.</p>
+                <p>You get 30 seconds on Easy, 20 on Medium and 8 on Hard. Closer pins score more, up to 5,000.</p>
             </div>
         </div>
-        <p class="howto-note">UManitoba Guesser is a free, student-made game. Finish a game to see your rank, compare your personal best, and share your score with friends. <a href="./how-to-play.html">Read the full guide to scoring, controls and tips</a>.</p>
+        <p class="howto-note">Free and made by students. <a href="./how-to-play.html">Scoring, controls and tips</a></p>
     </section>
 
     <footer>
@@ -185,8 +207,8 @@
                 </div>
             </div>
             <div class="footer-bottom">
-                <nav class="footer-links" aria-label="Site pages"><a href="./index.html">Home</a><a href="./how-to-play.html">How to Play</a><a href="./leaderboard.html">Leaderboard</a><a href="./calendar.html">Class Calendar</a><a href="./about.html">About &amp; FAQ</a><a href="./privacy.html">Privacy Policy</a><a href="mailto:umanitobaguesser@gmail.com">Contact</a></nav>
-                <p>&copy; 2026 UManitoba Guesser | Built by Bisons for Bisons 🦬</p>
+                <nav class="footer-links" aria-label="Site pages"><a href="./index.html">Home</a><a href="./how-to-play.html">How to Play</a><a href="./leaderboard.html">Leaderboard</a><a href="./calendar.html">Class Calendar</a><a href="./degree.html">My Degree</a><a href="./about.html">About &amp; FAQ</a><a href="./privacy.html">Privacy Policy</a><a href="mailto:umanitobaguesser@gmail.com">Contact</a></nav>
+                <p>&copy; 2026&ndash;2027 UManitoba Guesser | Built by Bisons for Bisons 🦬</p>
             </div>
         </div>
     </footer>

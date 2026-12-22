@@ -82,6 +82,9 @@ let dailyNumber = null;
 const serverReady = !!(window.UMGApi && window.UMGApi.enabled);
 let serverGame = null;     // { id, round: { round_no, photo, time_limit_s } }
 let busy = false;          // a server request is in flight: ignore Guess/Next/Enter
+let gameNo = 0;            // goes up on every (re)start, so replies meant for an old game are dropped
+let retryAction = null;    // what "Try again" does after the connection dropped
+const RETRY_WAITS = [500, 1500];   // ms before each automatic retry
 
 // ---------- Helpers ----------
 function sfx(name, delay = 0) {
@@ -135,9 +138,13 @@ function clearMapMarkers() {
 }
 
 // ---------- Rules / info modal ----------
-function showFeedback(message) {
+let feedbackAction = null;    // what the popup's button does besides closing it
+function showFeedback(message, button = 'OK', action = null) {
     feedbackText.innerText = message;
+    feedbackAction = action;
+    $('feedbackGo').textContent = button;
     modal.classList.remove('hidden');
+    $('feedbackGo').focus({ preventScroll: true });
 }
 
 function hideFeedback() {
@@ -150,29 +157,68 @@ function hideFeedback() {
     }
 }
 
-function onServerError(err) {
-    console.error(err);
-    busy = false;
+// Every request of a running game goes through here. A lost connection is retried twice, then
+// "Try again" repeats the same request; a "no" from the server (P0001) goes to onRefused.
+// With no waits (starting a game) onRefused gets every error.
+function send(request, onReply, onRefused = gameGone, waits = RETRY_WAITS) {
+    const game = gameNo;
+    let tries = 0;
+    busy = true;
+    (function attempt() {
+        if (game !== gameNo) return;
+        request().then(reply => {
+            if (game !== gameNo) return;
+            busy = false;
+            onReply(reply);
+        }, err => {
+            if (game !== gameNo) return;
+            if (err.code !== 'P0001' && tries < waits.length) { setTimeout(attempt, waits[tries++]); return; }
+            busy = false;
+            if (err.code === 'P0001' || !waits.length) { onRefused(err); return; }
+            console.error(err);
+            offerRetry("⚠️ Lost connection to the game server.\nYour score so far is safe. Check your connection, then try again.", 'Try again', () => send(request, onReply, onRefused));
+        });
+    })();
+}
+
+// The connection is gone for now: the popup and the Guess button both offer to carry on
+function offerRetry(message, button, action) {
     stopTimer();
-    showFeedback("⚠️ Lost connection to the game server.\nPress Restart to start a new game.");
+    closeResults();
+    retryAction = () => {
+        if (!retryAction) return;   // double-click
+        retryAction = null;
+        hideFeedback();
+        setGuessState('disabled');
+        action();
+    };
+    guessBtn.disabled = false;
+    guessBtn.textContent = button;
+    showFeedback(message, button, retryAction);
+}
+
+// The server no longer has this game open
+function gameGone(err) {
+    console.error(err);
+    stopTimer();
+    if (isDaily) showFeedback("⚠️ This game was closed, probably because you started another one in a different tab.");
+    else offerRetry("⚠️ This game was closed, probably because you started another one in a different tab.", 'New game', resetGame);
 }
 
 $('closeModal').addEventListener('click', hideFeedback);
+$('feedbackGo').addEventListener('click', () => {
+    if (feedbackAction) feedbackAction();
+    else hideFeedback();
+});
 modal.addEventListener('click', (e) => { if (e.target === modal) hideFeedback(); });
 
 function displayGameRules() {
-    const roundsLine = isUnlimited
-        ? 'Rounds: Unlimited (press End Game any time)'
-        : `Rounds: ${gameState.maxRounds}  •  Max points: ${(gameState.maxRounds * MAX_POINTS).toLocaleString()}`;
+    const rounds = isUnlimited ? 'Play as many rounds as you like, then press End Game.' : `${gameState.maxRounds} rounds, ${totalTime()} seconds each.`;
     showFeedback(
-        (isDaily ? `📅 Daily Challenge 📅\nSame 5 photos for everyone today. One try only!\n\n` : `📜 How to play 📜\n\n`) +
-        `1️⃣ Study the photo (use 🔍 to zoom in)\n` +
-        `2️⃣ ${IS_TOUCH ? 'Tap' : 'Click'} the map to drop your pin\n` +
-        `3️⃣ Press Guess before time runs out\n` +
-        `4️⃣ Closer pins score more, up to ${MAX_POINTS.toLocaleString()} per round\n\n` +
-        `${roundsLine}\n` +
-        `Timer: ${difficultySettings[difficulty]}s per round (${difficulty})\n\n` +
-        `Good luck, Bison! 🦬`
+        (isDaily ? `📅 Daily Challenge\n\nSame 5 photos for everyone today. One try only!\n\n` : `Where was this photo taken?\n\n`) +
+        `${IS_TOUCH ? 'Tap' : 'Click'} the map to drop your pin, then press Guess. Closer pins score more.\n\n` +
+        rounds,
+        'Start'
     );
 }
 
@@ -220,19 +266,24 @@ function startTimer(seconds) {
 function tryStartTimer() {
     if (!(gameStarted && imageReady && !gameState.isGuessed && !timerRunning && !finished)) return;
     if (busy || !serverGame) return;
-    busy = true;
-    window.UMGApi.startRound(serverGame.id)
-        .then(r => { busy = false; startTimer(Math.ceil(r.remaining_ms / 1000)); })
-        .catch(onServerError);
+    send(() => window.UMGApi.startRound(serverGame.id), r => {
+        setGuessState(gameState.userGuess ? 'ready' : 'disabled');
+        startTimer(Math.ceil(r.remaining_ms / 1000));
+    });
 }
 
 function handleTimeOut() {
     if (gameState.isGuessed) return;
+    sendTimeout("⏰ Time's up!");
+}
+
+// Ends the round without a guess
+function sendTimeout(title, detail) {
     gameState.isGuessed = true;
-    busy = true;
-    window.UMGApi.submit(serverGame.id, null, null)
-        .then(res => { busy = false; showTimeout(L.latLng(res.answer.lat, res.answer.lng), "⏰ Time's up!"); })
-        .catch(onServerError);
+    setGuessState('disabled');
+    send(() => window.UMGApi.submit(serverGame.id, null, null),
+        res => showTimeout(L.latLng(res.answer.lat, res.answer.lng), title, detail),
+        err => (err.message === 'round_already_resolved' ? showSaved(null) : gameGone(err)));
 }
 
 function showTimeout(target, title, detail = 'No points this round.') {
@@ -292,7 +343,7 @@ function setupRound() {
 }
 
 function onMapClick(e) {
-    if (gameState.isGuessed || finished) return;
+    if (gameState.isGuessed || finished || retryAction || !serverGame) return;
     if (locationGuess) {
         locationGuess.setLatLng(e.latlng);
     } else {
@@ -309,21 +360,26 @@ function submitGuess() {
     stopTimer();
     timerWrap.classList.remove('low');
     gameState.isGuessed = true;
-    busy = true;
     setGuessState('disabled');
     const g = gameState.userGuess;
-    window.UMGApi.submit(serverGame.id, g.lat, g.lng)
-        .then(res => {
-            busy = false;
-            const target = L.latLng(res.answer.lat, res.answer.lng);
-            if (res.timed_out) {
-                showTimeout(target, '⏰ Too late!', 'Your guess reached the server after time ran out.');
-                return;
-            }
-            gameState.totalScore = res.total_score;
-            showGuessResult(target, res.distance_m, res.score);
-        })
-        .catch(onServerError);
+    send(() => window.UMGApi.submit(serverGame.id, g.lat, g.lng), res => {
+        const target = L.latLng(res.answer.lat, res.answer.lng);
+        if (res.timed_out) {
+            showTimeout(target, '⏰ Too late!', 'Your guess reached the server after time ran out.');
+            return;
+        }
+        gameState.totalScore = res.total_score;
+        showGuessResult(target, res.distance_m, res.score);
+    }, err => (err.message === 'round_already_resolved' ? showSaved(g) : gameGone(err)));
+}
+
+// An earlier try reached the server but its reply got lost. The guess counts; the answer
+// can't be sent twice, and finish() brings the points (see finishGame).
+function showSaved(guess) {
+    results.push({ round: gameState.currentRound, distance: null, score: guess ? null : 0, guess, answer: null });
+    showBanner({ kind: 'ok', title: '📡 Round saved', detail: guess ? 'The reply got lost. Your points will be in the results.' : "Time's up. No points this round.", points: 0 });
+    if (guess) roundResult.querySelector('.rr-pts').textContent = '';
+    setGuessState('next');
 }
 
 function showGuessResult(target, distance, score) {
@@ -336,6 +392,10 @@ function showGuessResult(target, distance, score) {
 
     const tier = TIERS.find(t => distance < t.max);
     showBanner({ kind: tier.kind, title: tier.title, detail: `${formatDistance(distance)} away`, points: score });
+    if (tier.kind === 'perfect' && window.UMGBurst) {
+        const at = roundResult.getBoundingClientRect();
+        window.UMGBurst(at.left + at.width / 2, Math.min(at.top, window.innerHeight * 0.7), 70);
+    }
     sfx('lock');
     sfx(tier.sound, 220);
     setGuessState('next');
@@ -346,23 +406,30 @@ function advance() {
         finishGame();
         return;
     }
-    busy = true;
     setGuessState('disabled');
-    window.UMGApi.nextRound(serverGame.id)
-        .then(round => {
-            busy = false;
-            serverGame.round = round;
-            gameState.currentRound = round.round_no;
-            sfx('next');
-            setupRound();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        })
-        .catch(onServerError);
+    send(() => window.UMGApi.nextRound(serverGame.id), round => {
+        serverGame.round = round;
+        gameState.currentRound = round.round_no;
+        sfx('next');
+        setupRound();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, err => {
+        if (err.message === 'game_complete') { finishGame(); return; }
+        if (err.message !== 'round_in_progress') { gameGone(err); return; }
+        // An earlier try did start the round, but the reply with its photo got lost and the
+        // server won't send it again. Close that round so the rest of the game can go on.
+        gameState.currentRound++;
+        gameState.userGuess = null;
+        roundHeader.textContent = roundTitle();
+        clearMapMarkers();
+        sendTimeout('📡 Photo lost', 'The connection dropped before it arrived. No points this round.');
+    });
 }
 
 guessBtn.addEventListener('click', () => {
+    if (retryAction) { retryAction(); return; }
+    if (finished && !guessBtn.disabled) { openResults(); return; }
     if (busy) return;
-    if (finished) { openResults(); return; }
     if (gameState.isGuessed) { advance(); return; }
     if (!gameState.userGuess) return;
     submitGuess();
@@ -373,7 +440,7 @@ document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     const viewerOpen = $('photoViewer') && !$('photoViewer').classList.contains('hidden');
     if (viewerOpen || !resultsModal.classList.contains('hidden')) return;
-    if (!modal.classList.contains('hidden')) { hideFeedback(); return; }
+    if (!modal.classList.contains('hidden')) { e.preventDefault(); $('feedbackGo').click(); return; }
     if (document.activeElement && ['BUTTON', 'A'].includes(document.activeElement.tagName)) return;
     if (!guessBtn.disabled) guessBtn.click();
 });
@@ -388,6 +455,7 @@ function rankFor(pct) {
 }
 
 function squareFor(score) {
+    if (score === null) return '⬜';   // saved, but the server's reply got lost
     if (score >= 4000) return '🟩';
     if (score >= 2000) return '🟨';
     if (score >= 500) return '🟧';
@@ -429,14 +497,13 @@ function fillResults() {
         li.innerHTML =
             `<span class="rl-sq">${squareFor(r.score)}</span>` +
             `<span class="rl-round">Round ${r.round}</span>` +
-            `<span class="rl-dist">${r.distance === null ? 'Timed out' : formatDistance(r.distance)}</span>` +
-            `<span class="rl-pts">${r.score.toLocaleString()}</span>`;
+            `<span class="rl-dist">${r.score === null ? 'Saved' : r.distance === null ? 'Timed out' : formatDistance(r.distance)}</span>` +
+            `<span class="rl-pts">${r.score === null ? '?' : r.score.toLocaleString()}</span>`;
         list.appendChild(li);
     });
-    if (isDaily) showDailyStanding();
 }
 
-// "You beat N% of today's players"
+// "You beat N% of today's players" (only once the server has the finished game)
 function showDailyStanding() {
     const el = $('resDaily');
     if (!el || !window.UMGApi.dailyStatus) return;
@@ -463,10 +530,12 @@ function drawResultsMap() {
     resultsMap.invalidateSize();
     const pts = [];
     results.forEach(r => {
-        L.marker(r.answer, { icon: window.UMGPins.answer(26), interactive: false }).addTo(resultsMap);
-        pts.push(r.answer);
+        if (r.answer) {
+            L.marker(r.answer, { icon: window.UMGPins.answer(26), interactive: false }).addTo(resultsMap);
+            pts.push(r.answer);
+        }
         if (r.guess) {
-            L.polyline([r.guess, r.answer], { color: '#1d9fd9', weight: 2, dashArray: '4, 6' }).addTo(resultsMap);
+            if (r.answer) L.polyline([r.guess, r.answer], { color: '#1d9fd9', weight: 2, dashArray: '4, 6' }).addTo(resultsMap);
             L.marker(r.guess, { icon: window.UMGPins.guess(window.UMGPins.color(1), 24, String(r.round)), interactive: false }).addTo(resultsMap);
             pts.push(r.guess);
         }
@@ -481,24 +550,35 @@ function openResults() {
 }
 function closeResults() { resultsModal.classList.add('hidden'); }
 
+// Rounds whose reply got lost: take the points from the server's summary
+function fillLostRounds(summary) {
+    (summary.rounds || []).forEach(s => {
+        const r = results.find(x => x.round === s.round_no);
+        if (r) { r.score = s.score; r.distance = s.distance_m; }
+    });
+    if (summary.total_score != null) { gameState.totalScore = summary.total_score; animateScore(summary.total_score); }
+}
+
 function finishGame() {
     stopTimer();
     finished = true;
-    // Server records the result (ranked/abandoned); the screen already has every round
-    if (serverGame) {
-        window.UMGApi.finish(serverGame.id)
-            .then(() => {
-                document.dispatchEvent(new Event('umg:gamefinished'));   // lets the sidebar refresh
-                if (isDaily) showDailyStanding();
-            })
-            .catch(err => console.error(err));
-    }
     endBtn.style.display = 'none';
-    guessBtn.style.display = '';
-    guessBtn.disabled = false;
-    guessBtn.textContent = 'View Results';
-    fillResults();
-    openResults();
+    setGuessState('disabled');
+    const show = () => {
+        guessBtn.disabled = false;
+        guessBtn.textContent = 'View Results';
+        openResults();
+    };
+    const lost = results.some(r => r.score === null);
+    if (!lost) { fillResults(); show(); }
+    // Server records the result (ranked/abandoned). A refusal means it already has.
+    const saved = (summary) => {
+        if (lost) { fillLostRounds(summary); fillResults(); }
+        if (guessBtn.disabled) show();   // was waiting for the lost points, or for Try again
+        document.dispatchEvent(new Event('umg:gamefinished'));   // lets the sidebar refresh
+        if (isDaily) showDailyStanding();
+    };
+    send(() => window.UMGApi.finish(serverGame.id), saved, saved);
     sfx('gameover');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -517,9 +597,8 @@ async function shareScore() {
     }
     try {
         await navigator.clipboard.writeText(`${text}\nPlay: ${url}`);
-        const old = btn.textContent;
         btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = old; }, 1800);
+        setTimeout(() => { btn.textContent = 'Share'; }, 1800);
     } catch (e) {
         window.prompt('Copy your score:', `${text}\nPlay: ${url}`);
     }
@@ -535,21 +614,24 @@ $('playAgainBtn').addEventListener('click', () => {
 });
 
 endBtn.addEventListener('click', () => {
+    if (busy) return;
+    if (retryAction) { setHint('Press Try again to reconnect first.'); return; }
     if (results.length === 0) { setHint('Finish at least one round first.'); return; }
     finishGame();
 });
 
 // ---------- Data / init / restart ----------
-function startError(err) {
+function startError(err, again) {
     const code = err && err.message;
     if (code === 'daily_already_played') {
         roundHeader.textContent = 'DAILY CHALLENGE';
-        showFeedback("📅 You've already played today's Daily Challenge.\n\nNew photos every day at midnight (Winnipeg time). See how you did on the Leaderboard page.");
-        gameStarted = false;
+        showFeedback("📅 You've already played today's Daily Challenge.\n\nNew photos every day at midnight (Winnipeg time). ", 'See the leaderboard', () => { window.location.href = './leaderboard.html?board=daily'; });
         return;
     }
     console.error(err);
-    showFeedback("⚠️ Couldn't reach the game server.\nCheck your connection and press Restart.");
+    if (code === 'rate_limited') showFeedback("⏳ You've started 30 games in the last hour, which is the limit.\nTake a short break, then press Restart.");
+    else if (err.code === 'P0001') showFeedback("⚠️ The game couldn't start. Please refresh the page and try again.");
+    else offerRetry("⚠️ Couldn't reach the game server.\nCheck your connection, then try again.", 'Try again', again);
 }
 
 function loadGameData(onComplete) {
@@ -557,23 +639,24 @@ function loadGameData(onComplete) {
         showFeedback("⚠️ The game is offline for maintenance.\nPlease try again soon.");
         return;
     }
-    busy = true;
     const rounds = isUnlimited ? null : (parseInt(selectedRounds, 10) || 5);
-    const start = isDaily ? window.UMGApi.dailyStart() : window.UMGApi.startGame(difficulty, rounds);
-    start
-        .then(g => {
-            busy = false;
-            serverGame = { id: g.game_id, round: g.round };
-            dailyNumber = g.daily_number || null;
-            gameState.currentRound = g.round.round_no;
-            gameState.maxRounds = g.rounds_planned || g.pool_size;
-            onComplete();
-        })
-        .catch(err => { busy = false; startError(err); });
+    const start = () => (isDaily ? window.UMGApi.dailyStart() : window.UMGApi.startGame(difficulty, rounds));
+    // No automatic retries: each start counts toward the hourly limit and may need the bot check
+    send(start, g => {
+        serverGame = { id: g.game_id, round: g.round };
+        dailyNumber = g.daily_number || null;
+        gameState.currentRound = g.round.round_no;
+        gameState.maxRounds = g.rounds_planned || g.pool_size;
+        onComplete();
+    }, err => startError(err, () => loadGameData(onComplete)), []);
 }
 
 function resetGame() {
     if (isDaily && results.length) return;   // one attempt per day
+    if (busy && (finished || !serverGame)) return;   // the score is being saved, or a game is already starting
+    gameNo++;
+    busy = false;
+    retryAction = null;
     stopTimer();
     closeResults();
     finished = false;

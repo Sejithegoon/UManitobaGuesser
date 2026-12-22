@@ -1,5 +1,4 @@
 /* static/main.css  -  shared design system: tokens, nav, buttons, cards, footer, motion */
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Fira+Sans:wght@400;500;600;700&display=swap');
 
 /* ---------- Tokens ---------- */
 :root {
@@ -68,6 +67,13 @@ html.dark-mode {
     --shadow-lg: 0 14px 40px rgba(0, 0, 0, 0.45);
     --card-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), var(--shadow-md);
 }
+
+/* Pages fade into each other; the header stays put (browsers without this just load normally) */
+@view-transition { navigation: auto; }
+.nav { view-transition-name: site-nav; }
+::view-transition-old(root) { animation-duration: 0.12s; }
+::view-transition-new(root) { animation-duration: 0.22s; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 
 /* ---------- Base ---------- */
 * {
@@ -609,6 +615,25 @@ footer {
         scroll-behavior: auto !important;
     }
 }
+
+/* ---------- Bot check (Cloudflare Turnstile; only shown if a click is needed) ---------- */
+.captcha-box {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2100;
+    padding: 18px 20px 14px;
+    background: var(--card-bg);
+    border: 2px solid var(--line);
+    border-top: 6px solid var(--secondary-color);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18), var(--shadow-lg);
+    text-align: center;
+    max-width: calc(100vw - 32px);
+}
+.captcha-box[hidden] { display: none; }
+.captcha-box p { font-weight: 600; margin-bottom: 10px; }
 
 /* ---------- Live players strip (presence) ---------- */
 .live-strip { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 0; padding: 6px 14px; font-size: 0.88rem; font-weight: 600; color: var(--text-muted); background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius-pill); }

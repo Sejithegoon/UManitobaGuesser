@@ -21,6 +21,5 @@ locations/locations.json
 locations/IMG/
 
 # Instagram / launch video renders
-brag-output/
-brag-output-*/
+brag/
 __pycache__/

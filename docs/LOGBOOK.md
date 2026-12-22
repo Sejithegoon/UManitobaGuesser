@@ -18,7 +18,7 @@ What changed on the site, push by push. **Newest first.**
 | Accounts | 2 (1 UM-verified) |
 | Database tests | 219, all passing on Dec 22 |
 
-**Live:** solo game, Daily Challenge, friend lobbies (Party and Duels), accounts, ranked leaderboard, Class Calendar with final exams.
+**Live:** solo game, Daily Challenge, friend lobbies (Party and Duels), accounts, ranked leaderboard, Class Calendar (Winter 2027), My Degree (Science), holiday event until Jan 5.
 
 ## Waiting to be pushed
 
@@ -32,6 +32,22 @@ Nothing right now.
 ---
 
 # The log
+
+## December 22, 2026: the revamp
+
+- **My Degree (new page):** all 44 Science programs from the official catalogue. Pick yours, tick off what's done, see what's left, and jump to a course's Winter sections. Saved in the browser only, unofficial, ad-free.
+- **Class Calendar is Winter 2027 only,** so it downloads about half as much. Added Aurora and UM Learn links, key dates, and one "How do I add this?" section. Fall files are kept in `tools/archive/`.
+- **Simpler home page:** one Play button, with difficulty and rounds under "Change".
+- **Game feel:** shorter intro, smooth page changes, confetti on a Bullseye, and on phones a clock that stays in view and an easier-to-reach Guess button.
+- **Daily Challenge:** the "already played" popup no longer keeps reopening.
+- **Dropped connections no longer end a game:** the game retries twice, then offers "Try again". A guess that already reached the server still counts. If a new round's photo gets lost on the way, that round scores 0.
+- **Clearer game messages:** the 30-games-an-hour limit now says so, and the Daily links to the Daily leaderboard.
+- **Lobbies:** the player list stops flickering, refreshing keeps the final standings, and old results can't cover a rematch.
+- **Photo viewer:** double-tap zoom works, clicking the photo no longer closes it, and the Close button is no longer stuck under the menu bar.
+- **Account page:** "You're verified!" and other messages stay on screen, connection errors are explained, and scores load sooner.
+- **Leaderboard:** switching filters quickly can't show the wrong scores.
+- **Wording:** removed two leftover "no accounts" lines and added the lobby nickname to the privacy page.
+- **Tidier folders:** brag videos are in `brag/`, old data and unused images are in `tools/archive/`. No database changes.
 
 ## December 22, 2026: holiday update and honest visit counts
 
@@ -137,12 +153,15 @@ These live in `tools/`, which never goes on GitHub or the website.
 
 | Tool | What it does | Added |
 |---|---|---|
+| Code graders | One grades every file out of 100, the other writes and tests 3 versions of anything under 85 | Dec 2026 |
+| `tests/run.sh` | 99 browser checks of the whole site in about a minute | Dec 2026 |
+| `build_degrees.py` | Rebuilds the programs for My Degree | Dec 2026 |
 | Photo Locator | Add photos from your phone, then `publish.py` puts them live | Dec 2026 |
 | `build_exams.py` | Rebuilds the exam schedule from the Registrar's page | Nov 2026 |
 | Discord bot | Add locations from Discord | Oct 2026 |
 | `build_courses.py` | Rebuilds the course list for the Class Calendar | Oct 2026 |
 
-**Instagram videos:** friends update (Nov 6) in `brag-output-2026-11-06-234201`, final exams (Nov 28) in `brag-output-2026-11-28-013823`. An earlier one is in `brag-output`.
+**Instagram videos:** friends update (Nov 6) in `brag/2-friends-lobbies`, final exams (Nov 28) in `brag/3-final-exams`. An earlier one is in `brag/1-launch`. The Christmas script is in `brag/4-christmas`.
 
 ---
 
